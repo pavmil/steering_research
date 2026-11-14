@@ -416,6 +416,36 @@ def test_contrast_targets():
         IV.contrast_targets(H, [False] * 4, gold)
 
 
+def test_state_dependence_controls():
+    from steering_tool_feedback import interventions as IV
+
+    rng = np.random.default_rng(0)
+    n, d = 60, 16
+    H = rng.normal(size=(n, d))
+    D = H @ (rng.normal(size=(d, 2)) @ rng.normal(size=(2, d))) / d + rng.normal(size=d)
+    am = IV.fit_affine(H, D, rank=2, n_pcs=d, ridge=1e-3)
+    # постоянная: тот же средний сдвиг, без зависимости от h
+    cm = IV.constant_map(am, H)
+    assert np.allclose(cm(H), am(H).mean(0), atol=1e-5) and np.allclose(cm(H[:1] * 5), cm(H[:1]), atol=1e-6)
+    # случайный поворот: та же норма поправки для каждого h, другое направление
+    rm = IV.rotated_map(am, seed=1)
+    Hn = rng.normal(size=(20, d))
+    assert np.allclose(np.linalg.norm(rm(Hn), axis=1), np.linalg.norm(am(Hn), axis=1), rtol=1e-4)
+    assert not np.allclose(rm(Hn), am(Hn), atol=1e-3)
+    assert not np.allclose(IV.rotated_map(am, seed=2)(Hn), rm(Hn), atol=1e-3)
+    # перестановка: нулевые цели на месте, набор ненулевых тот же, группы не смешиваются
+    Dz = D.copy()
+    Dz[:10] = 0
+    g = np.array(["a", "b"] * (n // 2))
+    P = IV.permuted_targets(Dz, g, seed=0)
+    assert np.allclose(P[:10], 0)
+    for key in ("a", "b"):
+        idx = np.where((g == key) & np.any(Dz != 0, axis=1))[0]
+        assert sorted(map(tuple, np.round(P[idx], 8))) == sorted(map(tuple, np.round(Dz[idx], 8)))
+    assert not np.allclose(P, Dz)
+    assert np.allclose(IV.permuted_targets(Dz, None, seed=0)[:10], 0)
+
+
 def test_requirement_kind():
     from collections import Counter
 

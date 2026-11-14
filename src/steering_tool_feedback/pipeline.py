@@ -53,6 +53,10 @@ from .windows import PositionWindow
 
 STAGES = ("data", "baseline", "probe", "vectors", "sweep", "fit", "freeze", "test")
 
+# Контроли зависимости от состояния (Experiment.controls) и вид цели каждой карты linmap*
+CONTROL_KINDS = ("const", "rand", "perm", "perm_action")
+_LINMAP_KIND = {"linmap": "contrast", "linmap_prompt": "prompt", "linmap_mix": "mix"}
+
 # Методы, которые сравниваются со steering в вердикте ALT (CONTEXT.md §3:
 # «если явное состояние или промпт дают то же качество дешевле — тезис отвергается»).
 CHEAP_ALTERNATIVES = ("strong_prompt", "restate", "explicit_state")
@@ -1469,6 +1473,90 @@ class Experiment:
         self.state["transfer"] = res
         self._save_json("transfer.json", res)
         self._mark("transfer")
+        return res
+
+    def controls(self, methods: tuple[str, ...] = ("linmap", "linmap_prompt", "linmap_mix"),
+                 kinds: tuple[str, ...] = CONTROL_KINDS, n_rand: int = 3) -> dict[str, Any]:
+        """Контроли зависимости от состояния для выбранных карт linmap* — тот же слой и ранг, что у метода:
+        const — средний сдвиг карты по train (без h·U·P); rand — δ(h)·Q, случайный поворот той же нормы
+        (n_rand поворотов); perm — подгонка на целях, переставленных между примерами; perm_action — то же
+        внутри группы с одним правильным действием. Сила — та же, что у метода («m~k»), и лучшая на val
+        по общему правилу отбора («m~k+», только val, без отложенного типа; у rand — только та же сила).
+
+        Оценка на val и на наборах переноса, если transfer уже был; сравнение с методом парно по задачам.
+        Для самих методов ничего не выбирает и не меняет."""
+        from . import interventions as IV
+
+        self._need("fit")
+        c, tol, seed = self.cfg.act, self.cfg.steer.max_specificity_drop, self.cfg.data.seed
+        fitted = self.state.get("fitted") or {}
+        base_val, bs = self.state["records"]["val"]["baseline"], self.state["summaries"]["val"]["baseline"]
+        splits = ["val"] + [s for s in self.state["splits"] if s.startswith("transfer:")]
+        tasks, keys = self._train_changing()
+        by = {t.task_id: t for t in tasks}
+        gold = [sorted(by[t].branch(b).allowed_actions)[0] for t, b in keys]
+        res: dict[str, Any] = {"kinds": list(kinds), "n_rand": n_rand, "rows": [], "grid": []}
+        for m in methods:
+            r = (fitted.get(m) or {}).get("row")
+            if m not in _LINMAP_KIND or r is None:
+                self.log(f"controls {m}: метод не подогнан или не выбран — пропуск")
+                continue
+            t = self._linmap_targets(_LINMAP_KIND[m])
+            L, rank, a_m = r["layer"], r["rank"], float(r["alpha"])
+            am = self.affines_by_id[r["affine_id"]]
+            H, D = t["H"][L], t["D"][L]
+            maps: dict[str, Any] = {}
+            for k in kinds:
+                if k == "const":
+                    maps[k] = IV.constant_map(am, H)
+                elif k == "rand":
+                    maps.update({f"rand{i}": IV.rotated_map(am, seed + i) for i in range(n_rand)})
+                elif k in ("perm", "perm_action"):
+                    Dp = IV.permuted_targets(D, gold if k == "perm_action" else None, seed)
+                    maps[k] = IV.fit_affine(H, Dp, rank, c.n_pcs, c.ridge, seed)
+                else:
+                    raise ValueError(f"unknown control {k!r}")
+            picked: dict[str, dict] = {}
+            for k, cm in maps.items():
+                aid = self._register_affine(cm)
+                grid = []
+                for a in ([a_m] if k.startswith("rand") else sorted({a_m, *map(float, c.alphas)})):
+                    recs = self.evaluate(m, "val", write=False, affine=AffineSpec(aid, L, a),
+                                         tag=f"{m}~{k} L{L}/a{a}")
+                    grid.append(self._row(self.summarize(recs, base_val), bs, method=m, control=k, layer=L,
+                                          rank=rank, alpha=a, affine_id=aid))
+                res["grid"] += grid
+                picked[f"{m}~{k}"] = next(x for x in grid if x["alpha"] == a_m)
+                best = _select(grid, tol)
+                if best is not None and best["alpha"] != a_m:
+                    picked[f"{m}~{k}+"] = best
+            self._save_affines(f"{m}~ctl", {p["affine_id"] for p in picked.values()})
+            for split in splits:
+                base = self.evaluate("baseline", split, write=False)
+                ref = self._eval_named(m, split)
+                rs = self.summarize(ref, base)
+                for name, p in picked.items():
+                    recs = self.evaluate(m, split, tag=name, affine=AffineSpec(p["affine_id"], L, p["alpha"]))
+                    s, d = self.summarize(recs, base), self.compare(ref, recs)
+                    hooks = [x["hook_applied"] or 0 for x in recs]
+                    res["rows"].append({
+                        "method": m, "control": name.partition("~")[2], "split": split, "layer": L,
+                        "alpha": p["alpha"], "method_alpha": a_m, "success": s["success"],
+                        "sensitivity": s["sensitivity"], "specificity": s["specificity"],
+                        "method_success": rs["success"], "method_sensitivity": rs["sensitivity"],
+                        "method_specificity": rs["specificity"], "diff_vs_base": s["paired"]["mean_diff"],
+                        "method_minus_control": d["mean_diff"], "ci_low": d["ci_low"], "ci_high": d["ci_high"],
+                        "n_tasks": d["n_tasks"], "hook_min": min(hooks)})
+                    if min(hooks) == 0:
+                        self.flags.append(f"контроль {name}: хук не сработал хотя бы на одном промпте ({split})")
+            self.log(f"controls {m}: " + "; ".join(
+                f"{x['control']} {x['success']:.3f}" for x in res["rows"] if x["method"] == m and x["split"] == "val"))
+        self.state["controls"] = res
+        self._save_json("controls.json", res)
+        import pandas as pd
+
+        pd.DataFrame(res["rows"]).to_csv(self.dir / "controls.csv", index=False)
+        pd.DataFrame(res["grid"]).to_csv(self.dir / "controls_grid.csv", index=False)
         return res
 
     def lora_diagnostics(self, n_control: int = 20, form_layers: int | list[int] = 3,

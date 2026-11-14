@@ -114,6 +114,45 @@ def mix_targets(D_teacher: np.ndarray, D_contrast: np.ndarray, teacher_ok: Seque
 
 
 # --------------------------------------------------------------------------
+# Контроли зависимости от состояния (HYPOTHESES H3, контроли; замечание тимлида 2026-11-04):
+# работает ли именно то, что поправка зависит от h и привязана к своему примеру
+# --------------------------------------------------------------------------
+
+
+def constant_map(am: AffineMap, H: np.ndarray) -> AffineMap:
+    """Постоянная поправка: средний сдвиг карты по состояниям train, без части h·U·P."""
+    d = am.U.shape[0]
+    a0 = am(H).mean(0)
+    return AffineMap(np.zeros((d, 1), np.float32), np.zeros((1, d), np.float32), a0.astype(np.float32),
+                     {"control": "const", "n": len(H)})
+
+
+def rotated_map(am: AffineMap, seed: int) -> AffineMap:
+    """Случайная поправка той же нормы: δ(h)·Q, Q — случайная ортогональная матрица (равномерно по O(d)).
+    Для каждого h норма поправки та же, что у карты, и так же зависит от состояния; направление — случайное."""
+    d = am.P.shape[1]
+    q, r = np.linalg.qr(np.random.default_rng(seed).standard_normal((d, d)))
+    q *= np.sign(np.diag(r))
+    return AffineMap(am.U, (am.P.astype(np.float64) @ q).astype(np.float32),
+                     (am.a0.astype(np.float64) @ q).astype(np.float32), {"control": "rand", "seed": seed})
+
+
+def permuted_targets(D: np.ndarray, groups: Sequence[Any] | None = None, seed: int = 0) -> np.ndarray:
+    """Переставленные соответствия: ненулевые цели перемешиваются между строками (внутри групп, если
+    заданы — например, по правильному действию). Набор целей тот же, связь «это состояние → эта цель»
+    разорвана. Нулевые цели (учитель ошибся / база и так права) остаются на месте."""
+    D = np.asarray(D, dtype=np.float64)
+    out = D.copy()
+    active = np.where(np.any(D != 0, axis=1))[0]
+    g = np.zeros(len(D), dtype=object) if groups is None else np.asarray(groups, dtype=object)
+    rng = np.random.default_rng(seed)
+    for key in sorted(set(g[active]), key=str):
+        idx = active[g[active] == key]
+        out[idx] = D[rng.permutation(idx)]
+    return out
+
+
+# --------------------------------------------------------------------------
 # Несколько слоёв: бюджет по важности (идея SimplexLoRA, 2610.37206)
 # --------------------------------------------------------------------------
 

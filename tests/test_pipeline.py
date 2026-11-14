@@ -775,6 +775,37 @@ G1_OV = {"data.generator": "g1", "data.n_tasks": 120, "data.stratify_pair_type":
          "transfer.episode_methods": []}
 
 
+def test_controls_on_mock(root):
+    import pandas as pd
+
+    ov = {"eval.methods": ["baseline", "linmap", "linmap_prompt", "linmap_mix"], "act.ranks": [8],
+          "act.alphas": [0.5, 1.0, 2.0], "transfer.n_tasks": 40, "transfer.episode_methods": []}
+    exp = _exp(root, **ov)
+    exp.run("fit")
+    exp.transfer()
+    out = exp.controls(n_rand=2)
+    rows = pd.DataFrame(out["rows"])
+    fitted = exp.state["fitted"]
+    done = [m for m in ("linmap", "linmap_prompt", "linmap_mix") if fitted[m]["row"] is not None]
+    assert done and set(rows["method"]) == set(done)
+    assert set(rows["split"]) == {"val", "transfer:seen", "transfer:unseen"}
+    for m in done:
+        r = fitted[m]["row"]
+        sub = rows[rows["method"] == m]
+        assert {"const", "rand0", "rand1", "perm", "perm_action"} <= set(sub["control"])
+        assert all(sub[sub["control"].isin(["const", "rand0", "perm"])]["alpha"] == r["alpha"])
+        assert all(sub["layer"] == r["layer"]) and all(sub["hook_min"] > 0)
+        assert all((sub["ci_low"] <= sub["method_minus_control"]) & (sub["method_minus_control"] <= sub["ci_high"]))
+        # «+» — лучшая на val сила по общему правилу; у rand её нет
+        assert not any(sub["control"].str.startswith("rand") & sub["control"].str.endswith("+"))
+        g = pd.DataFrame(out["grid"])
+        assert set(g[(g["method"] == m) & (g["control"] == "const")]["alpha"]) == {*exp.cfg.act.alphas, r["alpha"]}
+    assert (exp.dir / "controls.csv").exists() and (exp.dir / "decisions" / f"transfer-seen__{done[0]}~const.jsonl").exists()
+    # постоянная поправка в файле не зависит от состояния
+    ctl = [f for f in (exp.dir / "affine").glob(f"{done[0]}~ctl_*.npz")]
+    assert ctl and any(np.allclose(np.load(f)["U"], 0) for f in ctl)
+
+
 def test_global_slice_on_mock(root):
     with pytest.raises(ValueError, match="эпизоды не определены"):
         _exp(root, **{**G1_OV, "episode.enabled": True})

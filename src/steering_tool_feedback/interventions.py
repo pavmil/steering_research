@@ -149,19 +149,40 @@ def rotated_map(am: AffineMap, seed: int) -> AffineMap:
                      (am.a0.astype(np.float64) @ q).astype(np.float32), {"control": "rand", "seed": seed})
 
 
-def permuted_targets(D: np.ndarray, groups: Sequence[Any] | None = None, seed: int = 0) -> np.ndarray:
+def permuted_targets(D: np.ndarray, groups: Sequence[Any] | None = None, seed: int = 0,
+                     derange: bool = False) -> np.ndarray:
     """Переставленные соответствия: ненулевые цели перемешиваются между строками (внутри групп, если
     заданы — например, по правильному действию). Набор целей тот же, связь «это состояние → эта цель»
-    разорвана. Нулевые цели (учитель ошибся / база и так права) остаются на месте."""
+    разорвана. Нулевые цели (учитель ошибся / база и так права) остаются на месте. groups — одномерный
+    список хешируемых меток (составную группу передавать строкой, например "ask_user|deadline").
+
+    derange=True — случайный цикл вместо случайной перестановки: в группе из ≥ 2 строк ни одна не
+    сохраняет свою цель (в малых группах обычная перестановка часто оставляет строку на месте).
+    Строка из группы размера 1 остаётся на месте в обоих режимах; долю сдвинутых — moved_share."""
     D = np.asarray(D, dtype=np.float64)
     out = D.copy()
     active = np.where(np.any(D != 0, axis=1))[0]
     g = np.zeros(len(D), dtype=object) if groups is None else np.asarray(groups, dtype=object)
+    if g.ndim != 1 or len(g) != len(D):
+        raise ValueError(f"groups: нужен одномерный список длины {len(D)}, получено {g.shape}")
     rng = np.random.default_rng(seed)
     for key in sorted(set(g[active]), key=str):
         idx = active[g[active] == key]
-        out[idx] = D[rng.permutation(idx)]
+        if derange:
+            perm = rng.permutation(idx)
+            out[perm] = D[np.roll(perm, -1)]
+        else:
+            out[idx] = D[rng.permutation(idx)]
     return out
+
+
+def moved_share(D: np.ndarray, Dp: np.ndarray) -> float:
+    """Доля ненулевых целей, которые после перестановки сменились (контроль perm* слабее, если мала)."""
+    D, Dp = np.asarray(D), np.asarray(Dp)
+    active = np.any(D != 0, axis=1)
+    if not active.any():
+        return float("nan")
+    return float(np.mean(np.any(~np.isclose(Dp[active], D[active]), axis=1)))
 
 
 # --------------------------------------------------------------------------

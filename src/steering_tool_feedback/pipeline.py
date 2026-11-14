@@ -55,6 +55,7 @@ STAGES = ("data", "baseline", "probe", "vectors", "sweep", "fit", "freeze", "tes
 
 # Контроли зависимости от состояния (Experiment.controls) и вид цели каждой карты linmap*
 CONTROL_KINDS = ("const", "rand", "perm", "perm_action")
+PERM_KINDS = ("perm", "perm_action", "perm_action_need")   # perm_action_need — не по умолчанию (протокол 15)
 _LINMAP_KIND = {"linmap": "contrast", "linmap_prompt": "prompt", "linmap_mix": "mix"}
 # Методы с одной аффинной картой (возможно, с гейтом PSR) в точке вызова одного слоя
 AFFINE_METHODS = ("linmap_lora", "linmap", "linmap_prompt", "linmap_mix", "reft", "linact", "linact_prompt",
@@ -1550,12 +1551,18 @@ class Experiment:
         return res
 
     def controls(self, methods: tuple[str, ...] = ("linmap", "linmap_prompt", "linmap_mix"),
-                 kinds: tuple[str, ...] = CONTROL_KINDS, n_rand: int = 3) -> dict[str, Any]:
+                 kinds: tuple[str, ...] = CONTROL_KINDS, n_rand: int = 3, n_perm: int = 1,
+                 derange: bool = False) -> dict[str, Any]:
         """Контроли зависимости от состояния для выбранных карт linmap* — тот же слой и ранг, что у метода:
         const — средний сдвиг карты по train (без h·U·P); rand — δ(h)·Q, случайный поворот той же нормы
         (n_rand поворотов); perm — подгонка на целях, переставленных между примерами; perm_action — то же
-        внутри группы с одним правильным действием. Сила — та же, что у метода («m~k»), и лучшая на val
-        по общему правилу отбора («m~k+», только val, без отложенного типа; у rand — только та же сила).
+        внутри группы с одним правильным действием; perm_action_need — внутри группы (правильное действие,
+        тип требования). Сила — та же, что у метода («m~k»), и лучшая на val по общему правилу отбора
+        («m~k+», только val, без отложенного типа; у rand — только та же сила).
+
+        n_perm > 1 — столько перестановок с разными seed на каждый perm* (имена «perm_action0» …), как у
+        rand: только та же сила. derange=True — перестановка без неподвижных точек внутри групп
+        (IV.permuted_targets); в строках perm* — moved, доля ненулевых целей, сменивших пример.
 
         Оценка на val и на наборах переноса, если transfer уже был; сравнение с методом парно по задачам.
         Для самих методов ничего не выбирает и не меняет."""
@@ -1569,7 +1576,11 @@ class Experiment:
         tasks, keys = self._train_changing()
         by = {t.task_id: t for t in tasks}
         gold = [sorted(by[t].branch(b).allowed_actions)[0] for t, b in keys]
-        res: dict[str, Any] = {"kinds": list(kinds), "n_rand": n_rand, "rows": [], "grid": []}
+        need = [S.requirement_kind(by[t]) for t, _ in keys]
+        groups = {"perm": None, "perm_action": gold,
+                  "perm_action_need": [f"{a}|{n}" for a, n in zip(gold, need)]}
+        res: dict[str, Any] = {"kinds": list(kinds), "n_rand": n_rand, "n_perm": n_perm, "derange": derange,
+                               "rows": [], "grid": []}
         for m in methods:
             r = (fitted.get(m) or {}).get("row")
             if m not in _LINMAP_KIND or r is None:
@@ -1580,21 +1591,29 @@ class Experiment:
             am = self.affines_by_id[r["affine_id"]]
             H, D = t["H"][L], t["D"][L]
             maps: dict[str, Any] = {}
+            moved: dict[str, float] = {}
             for k in kinds:
                 if k == "const":
                     maps[k] = IV.constant_map(am, H)
                 elif k == "rand":
                     maps.update({f"rand{i}": IV.rotated_map(am, seed + i) for i in range(n_rand)})
-                elif k in ("perm", "perm_action"):
-                    Dp = IV.permuted_targets(D, gold if k == "perm_action" else None, seed)
-                    maps[k] = IV.fit_affine(H, Dp, rank, c.n_pcs, c.ridge, seed)
+                elif k in PERM_KINDS:
+                    lab = np.asarray(["все"] * len(D) if groups[k] is None else groups[k], dtype=object)
+                    res.setdefault("groups", {}).setdefault(m, {})[k] = {          # ненулевые цели по группам
+                        str(x): int(n) for x, n in zip(*np.unique(lab[np.any(D != 0, axis=1)], return_counts=True))}
+                    for i in range(n_perm):
+                        name = k if n_perm == 1 else f"{k}{i}"
+                        Dp = IV.permuted_targets(D, groups[k], seed + i, derange)
+                        moved[name] = IV.moved_share(D, Dp)
+                        maps[name] = IV.fit_affine(H, Dp, rank, c.n_pcs, c.ridge, seed)
                 else:
                     raise ValueError(f"unknown control {k!r}")
             picked: dict[str, dict] = {}
             for k, cm in maps.items():
                 aid = self._register_affine(cm)
                 grid = []
-                for a in ([a_m] if k.startswith("rand") else sorted({a_m, *map(float, c.alphas)})):
+                same = k.startswith("rand") or (n_perm > 1 and k.rstrip("0123456789") in PERM_KINDS)
+                for a in ([a_m] if same else sorted({a_m, *map(float, c.alphas)})):
                     recs = self.evaluate(m, "val", write=False, affine=AffineSpec(aid, L, a),
                                          tag=f"{m}~{k} L{L}/a{a}")
                     grid.append(self._row(self.summarize(recs, base_val), bs, method=m, control=k, layer=L,
@@ -1620,7 +1639,8 @@ class Experiment:
                         "method_success": rs["success"], "method_sensitivity": rs["sensitivity"],
                         "method_specificity": rs["specificity"], "diff_vs_base": s["paired"]["mean_diff"],
                         "method_minus_control": d["mean_diff"], "ci_low": d["ci_low"], "ci_high": d["ci_high"],
-                        "n_tasks": d["n_tasks"], "hook_min": min(hooks)})
+                        "n_tasks": d["n_tasks"], "hook_min": min(hooks),
+                        "moved": moved.get(name.partition("~")[2].rstrip("+"))})
                     if min(hooks) == 0:
                         self.flags.append(f"контроль {name}: хук не сработал хотя бы на одном промпте ({split})")
             self.log(f"controls {m}: " + "; ".join(

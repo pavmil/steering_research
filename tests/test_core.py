@@ -446,6 +446,36 @@ def test_state_dependence_controls():
     assert np.allclose(IV.permuted_targets(Dz, None, seed=0)[:10], 0)
 
 
+def test_linear_act_psr_and_gate():
+    from steering_tool_feedback import interventions as IV
+
+    rng = np.random.default_rng(0)
+    n, d = 400, 6
+    src = rng.normal(size=(n, d)) * 2 + 1
+    tgt = rng.normal(size=(300, d)) * 0.5 - 3
+    am = IV.fit_linear_act(src, tgt)
+    out = src + am(src)                                  # перенос распределения по каждому измерению
+    assert np.allclose(out.mean(0), tgt.mean(0), atol=0.15) and np.allclose(out.std(0), tgt.std(0), atol=0.1)
+    assert np.allclose(am.U, np.diag(np.diag(am.U))) and np.allclose(am.P, np.eye(d))
+    # выборка цели из тех же (H, D), что у linmap
+    H = rng.normal(size=(10, d))
+    D = np.zeros_like(H)
+    D[:4] = 1.0
+    assert np.allclose(IV.act_target_states(H, D, "prompt"), H[:4] + 1)
+    assert np.allclose(IV.act_target_states(H, D, "contrast"), H[4:])
+    with pytest.raises(ValueError):
+        IV.act_target_states(H, D, "mix")
+    # PSR восстанавливает поправку с гейтом ReLU(h·w + b)·z
+    H = rng.normal(size=(300, d))
+    w, b, z = rng.normal(size=d), -0.2, rng.normal(size=d) * 3
+    D = np.maximum(H @ w + b, 0)[:, None] * z
+    ps = IV.fit_psr(H, D, steps=1500, lr=2e-2)
+    assert ps.gate_w is not None and ps.info["train_r2"] > 0.9, ps.info
+    assert 0.2 < ps.info["gate_open"] < 0.9 and ps.n_params() == 4 * d + 1
+    closed = IV.AffineMap(ps.U, ps.P, ps.a0, {}, np.zeros(d, np.float32), -1.0)
+    assert np.allclose(closed(H), 0)
+
+
 def test_requirement_kind():
     from collections import Counter
 

@@ -113,6 +113,18 @@ METHODS: dict[str, MethodSpec] = {
                                       note="linmap_prompt на нескольких слоях, бюджет как у linmap_stack."),
     "reft": MethodSpec("reft", "baseline", affine=True, fitted=True,
                        note="LoReFT в точке вызова (2404.03592), веса модели заморожены."),
+    "linact": MethodSpec("linact", "baseline", affine=True, fitted=True,
+                         note="Linear-AcT (2410.23054) в точке вызова: диагональный перенос распределения "
+                              "состояний базы в распределение верных состояний. Закрытая форма, без пар."),
+    "linact_prompt": MethodSpec("linact_prompt", "baseline", affine=True, fitted=True,
+                                note="Linear-AcT в точке вызова: перенос в распределение состояний "
+                                     "учителя-промпта (где он прав). Закрытая форма, без пар."),
+    "psr": MethodSpec("psr", "baseline", affine=True, fitted=True,
+                      note="PSR (2605.03907) в точке вызова: ReLU(h·w + b)·z, Adam по MSE до целей "
+                           "linmap_prompt (учитель-промпт)."),
+    "clas": MethodSpec("clas", "baseline", affine=True, fitted=True,
+                       note="CLAS (2604.24693) в точке вызова: (c·[h; 1])·d, d — DiffMean верных и "
+                            "неверных состояний базы, c — градиент по CE верного действия."),
     "cast": MethodSpec("cast", "baseline", cast=True, fitted=True,
                        note="CAST (2409.05907): условие по PC1 контраста состояний, порог по F1."),
 }

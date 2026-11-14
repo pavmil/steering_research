@@ -147,6 +147,20 @@ class ActCfg:
     reft_rank: int = 4
     reft_lr: float = 2e-3
     reft_epochs: int = 3
+    # Сетка LoReFT: [{"rank": 4, "lr": 2e-3, "epochs": 3}, ...]; пусто — одна конфигурация выше.
+    reft_grid: list[dict] = field(default_factory=list)
+    # Методы для сравнения в точке вызова (RELATED_WORK, «Методы для сравнения»; решение 2026-11-14):
+    # linact* — Linear-AcT (сила act_alphas); psr — PSR (Adam psr_steps шагов, psr_lr; сила psr_alphas);
+    # clas — CLAS (слои clas_layer_fracs, сетка clas_lrs, lr смещения clas_lr_bias, clas_epochs эпох).
+    act_alphas: list[float] = field(default_factory=lambda: [0.25, 0.5, 0.75, 1.0, 1.5])
+    psr_alphas: list[float] = field(default_factory=lambda: [0.5, 1.0, 1.5, 2.0, 3.0])
+    psr_steps: int = 1000
+    psr_lr: float = 1e-2
+    clas_layer_fracs: list[float] = field(default_factory=lambda: [0.64, 0.79, 0.93])
+    clas_lrs: list[float] = field(default_factory=lambda: [1e-3, 3e-3])
+    clas_lr_bias: float = 0.1
+    clas_epochs: int = 3
+    clas_alphas: list[float] = field(default_factory=lambda: [0.5, 1.0, 1.5])
     cast_behavior_fracs: list[float] = field(default_factory=lambda: [0.57, 0.71, 0.86])
     cast_alphas: list[float] = field(default_factory=lambda: [0.5, 1.0, 2.0])
     # linmap_prompt: учитель — та же модель с двухшаговым промптом (methods.TWO_STEP) или с

@@ -16,6 +16,10 @@ linmap_mix  — цель учителя-промпта, где он прав; и
               (равномерно или по важности слоя — идея SimplexLoRA, 2610.37206).
 reft        — LoReFT (Wu et al., 2404.03592): h + Rᵀ(W h + b − R h), R с ортонормированными строками,
               обучается градиентом по CE имени верного действия; при выводе — та же аффинная форма.
+linact, linact_prompt — Linear-AcT (2410.23054): диагональный перенос распределения состояний базы в
+              распределение верных состояний / состояний учителя, закрытая форма, без пар.
+psr         — PSR (2605.03907): ReLU(h·w + b)·z, Adam по MSE до целей linmap_prompt.
+clas        — CLAS (2604.24693): (c·[h; 1])·d, d — DiffMean, c — градиент по CE верного действия.
 CAST        — Lee et al. (2409.05907): вектор условия (1-я главная компонента центрированного контраста
               «не подходит / подходит»), проверка sim(h, tanh(proj_c h)) против порога θ (слой, θ и
               направление — по F1 на train), вектор поведения добавляется, только если условие сработало.
@@ -33,22 +37,30 @@ import numpy as np
 
 @dataclass
 class AffineMap:
-    """δ(h) = h·U·P + a0 (строки — позиции). Ранг ≤ r = U.shape[1]."""
+    """δ(h) = h·U·P + a0 (строки — позиции). Ранг ≤ r = U.shape[1].
+    С гейтом (PSR): δ(h) = ReLU(h·gate_w + gate_b)·(h·U·P + a0)."""
 
     U: np.ndarray      # [d, r]
     P: np.ndarray      # [r, d]
     a0: np.ndarray     # [d]
     info: dict
+    gate_w: np.ndarray | None = None     # [d]
+    gate_b: float = 0.0
 
     def __call__(self, h: np.ndarray) -> np.ndarray:
-        return np.asarray(h, dtype=np.float64) @ self.U @ self.P + self.a0
+        h = np.asarray(h, dtype=np.float64)
+        out = h @ self.U @ self.P + self.a0
+        if self.gate_w is not None:
+            out = out * np.maximum(h @ self.gate_w + self.gate_b, 0.0)[..., None]
+        return out
 
     @property
     def rank(self) -> int:
         return int(self.U.shape[1])
 
     def n_params(self) -> int:
-        return int(self.U.size + self.P.size + self.a0.size)
+        g = 0 if self.gate_w is None else self.gate_w.size + 1
+        return int(self.U.size + self.P.size + self.a0.size + g)
 
 
 def fit_affine(H: np.ndarray, D: np.ndarray, rank: int, n_pcs: int = 32, ridge: float = 10.0,
@@ -153,6 +165,79 @@ def permuted_targets(D: np.ndarray, groups: Sequence[Any] | None = None, seed: i
 
 
 # --------------------------------------------------------------------------
+# Методы для сравнения в точке вызова (docs/RELATED_WORK.md, «Методы для сравнения»; решение
+# 2026-11-14). Адаптации к нашей постановке: одна позиция и один слой, те же данные, что у linmap.
+# --------------------------------------------------------------------------
+
+
+def act_target_states(H: np.ndarray, D: np.ndarray, kind: str) -> np.ndarray:
+    """Выборка цели для Linear-AcT из тех же (H, D), что у linmap: contrast — верные состояния базы
+    (строки без цели); prompt — состояния учителя там, где он прав (h + Δh)."""
+    H, D = np.asarray(H, dtype=np.float64), np.asarray(D, dtype=np.float64)
+    active = np.any(D != 0, axis=1)
+    if kind == "contrast":
+        return H[~active]
+    if kind == "prompt":
+        return (H + D)[active]
+    raise ValueError(f"Linear-AcT: цель {kind!r} не поддержана (contrast | prompt)")
+
+
+def fit_linear_act(src: np.ndarray, tgt: np.ndarray) -> AffineMap:
+    """Linear-AcT (Rodriguez et al., 2410.23054): по каждому измерению a ↦ ω·a + β — линейный перенос
+    распределения источника в распределение цели. Оценка по упорядоченным выборкам (квантили на общей
+    сетке); пары «пример → цель» не используются. ω — наклон МНК отсортированной цели по отсортированному
+    источнику (в статье в знаменателе напечатана сумма квадратов цели, это наклон обратного переноса).
+    Отличия от статьи: одна позиция и один слой вместо статистики, усреднённой по токенам, на всех
+    слоях; карта не ограничена диапазоном источника. δ(h) = (ω − 1)·h + β — диагональная карта."""
+    A, B = np.asarray(src, dtype=np.float64), np.asarray(tgt, dtype=np.float64)
+    if len(A) < 2 or len(B) < 2:
+        raise ValueError("Linear-AcT: нужно хотя бы по два примера источника и цели")
+    m = min(len(A), len(B))
+    q = (np.arange(m) + 0.5) / m
+    qa, qb = np.quantile(A, q, axis=0), np.quantile(B, q, axis=0)
+    ca, cb = qa - qa.mean(0), qb - qb.mean(0)
+    w = (ca * cb).sum(0) / np.maximum((ca ** 2).sum(0), 1e-12)
+    beta = qb.mean(0) - w * qa.mean(0)
+    d = A.shape[1]
+    return AffineMap(np.diag(w - 1).astype(np.float32), np.eye(d, dtype=np.float32), beta.astype(np.float32),
+                     {"kind": "linear_act", "n_src": len(A), "n_tgt": len(B)})
+
+
+def fit_psr(H: np.ndarray, D: np.ndarray, steps: int = 1000, lr: float = 1e-2, seed: int = 0) -> AffineMap:
+    """PSR (Heyman, Vandeputte, 2605.03907), S-PSR в одной позиции: δ(h) = ReLU(h·w + b)·z — одно
+    направление z, сила зависит от состояния. Градиент (Adam по всему набору) по MSE до целей D —
+    тех же (H, D), что у linmap_prompt. В статье — MSE до активаций модели с промптом на слое и выше,
+    на всех токенах ответа, только положительные примеры. Возвращает карту с гейтом: U = 0, a0 = z."""
+    import torch
+
+    torch.manual_seed(seed)
+    Hn, Dn = np.asarray(H, dtype=np.float64), np.asarray(D, dtype=np.float64)
+    m, s = Hn.mean(0), Hn.std(0) + 1e-6
+    Z = torch.tensor((Hn - m) / s, dtype=torch.float32)
+    T = torch.tensor(Dn, dtype=torch.float32)
+    d = Z.shape[1]
+    w = torch.nn.Parameter(0.01 * torch.randn(d) / d ** 0.5)
+    b = torch.nn.Parameter(torch.tensor(1.0))
+    z = torch.nn.Parameter(torch.tensor(Dn.mean(0), dtype=torch.float32))
+    opt = torch.optim.Adam([w, b, z], lr=lr)
+    with torch.enable_grad():
+        for _ in range(steps):
+            loss = ((torch.relu(Z @ w + b)[:, None] * z - T) ** 2).mean()
+            opt.zero_grad(set_to_none=True)
+            loss.backward()
+            opt.step()
+    wz = w.detach().double().numpy()
+    gw = wz / s                                          # Z·w + b = h·(w/s) + (b − (m/s)·w)
+    gb = float(b.detach()) - float((m / s) @ wz)
+    am = AffineMap(np.zeros((d, 1), np.float32), np.zeros((1, d), np.float32),
+                   z.detach().numpy().astype(np.float32), {"kind": "psr", "steps": steps, "lr": lr},
+                   gw.astype(np.float32), gb)
+    am.info["train_r2"] = float(1 - np.sum((Dn - am(Hn)) ** 2) / max(np.sum(Dn ** 2), 1e-12))
+    am.info["gate_open"] = float(np.mean(Hn @ gw + gb > 0))
+    return am
+
+
+# --------------------------------------------------------------------------
 # Несколько слоёв: бюджет по важности (идея SimplexLoRA, 2610.37206)
 # --------------------------------------------------------------------------
 
@@ -236,38 +321,14 @@ def cast_fires(sim: float, cond: dict) -> bool:
 # --------------------------------------------------------------------------
 
 
-def train_loreft(be: Any, examples: Sequence[tuple[list[int], list[int]]], layer: int, rank: int,
-                 lr: float, epochs: int, seed: int = 0) -> tuple[AffineMap, dict]:
-    """LoReFT в точке вызова одного слоя: h + Rᵀ(W h + b − R h), R — ортонормированные строки
-    (параметризация orthogonal). Обучение — CE имени верного действия; веса модели заморожены.
-
-    examples — (ids промпта + префикса вызова, токены имени действия). Возвращает аффинную форму
-    для вывода: δ(h) = h·(Wᵀ − Rᵀ)·R + b·R, и сведения о цене обучения.
-    """
-    import time
-
+def _train_at_call_point(be: Any, mod: Any, opt: Any, examples: Sequence[tuple[list[int], list[int]]],
+                         layer: int, epochs: int, seed: int) -> list[float]:
+    """Обучение маленького модуля-поправки в точке вызова одного слоя: CE имени верного действия,
+    веса модели заморожены, по одному примеру в случайном порядке. Возвращает средний loss эпох."""
     import torch
-    from torch.nn.utils import parametrizations
 
     from . import steering as ST
 
-    t0 = time.perf_counter()
-    torch.manual_seed(seed)
-    d = be.hidden_size
-
-    class LoReFT(torch.nn.Module):
-        def __init__(self) -> None:
-            super().__init__()
-            self.R = torch.nn.Linear(d, rank, bias=False)
-            parametrizations.orthogonal(self.R)
-            self.W = torch.nn.Linear(d, rank)
-
-        def forward(self, h):                          # h: [1, d] float32 на CPU
-            Rw = self.R.weight
-            return (self.W(h) - h @ Rw.T) @ Rw         # Rᵀ(W h + b − R h)
-
-    mod = LoReFT().float()                             # маленький модуль живёт на CPU
-    opt = torch.optim.AdamW(mod.parameters(), lr=lr, weight_decay=0.0)
     state = {"pos": -1}
 
     def hook(_m, _a, out):
@@ -308,6 +369,79 @@ def train_loreft(be: Any, examples: Sequence[tuple[list[int], list[int]]], layer
         handle.remove()
         for p in frozen:
             p.requires_grad_(True)
+    return losses
+
+
+def train_clas(be: Any, examples: Sequence[tuple[list[int], list[int]]], layer: int, direction: np.ndarray,
+               lr: float, lr_bias: float, epochs: int, seed: int = 0) -> tuple[AffineMap, dict]:
+    """CLAS (2604.24693) в точке вызова одного слоя: δ(h) = (c·[h; 1])·d — направление d задано
+    (единичное), коэффициенты c = (c_w, c_b) с нуля обучаются градиентом по CE имени верного действия;
+    веса модели заморожены. В статье — каждый токен после каждого блока, NLL ответа.
+    Аффинная форма для вывода: U = c_wᵀ, P = dᵀ, a0 = c_b·d (ранг 1)."""
+    import time
+
+    import torch
+
+    t0 = time.perf_counter()
+    torch.manual_seed(seed)
+    dvec = np.asarray(direction, dtype=np.float64)
+    dvec = dvec / max(np.linalg.norm(dvec), 1e-12)
+    dt = torch.tensor(dvec, dtype=torch.float32)
+    d = be.hidden_size
+
+    class CLAS(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.c = torch.nn.Parameter(torch.zeros(d))
+            self.cb = torch.nn.Parameter(torch.zeros(()))
+
+        def forward(self, h):                          # h: [1, d] float32 на CPU
+            return (h @ self.c + self.cb)[:, None] * dt
+
+    mod = CLAS().float()
+    opt = torch.optim.AdamW([{"params": [mod.c], "lr": lr}, {"params": [mod.cb], "lr": lr_bias}],
+                            weight_decay=0.0)
+    losses = _train_at_call_point(be, mod, opt, examples, layer, epochs, seed)
+    cw = mod.c.detach().double().numpy()
+    cb = float(mod.cb.detach())
+    am = AffineMap(cw[:, None].astype(np.float32), dvec[None, :].astype(np.float32), (cb * dvec).astype(np.float32),
+                   {"rank": 1, "layer": layer, "lr": lr, "lr_bias": lr_bias, "epochs": epochs})
+    info = {"train_seconds": round(time.perf_counter() - t0, 1),
+            "epoch_losses": [round(x, 4) for x in losses], "n_trainable": d + 1, "n_examples": len(examples)}
+    return am, info
+
+
+def train_loreft(be: Any, examples: Sequence[tuple[list[int], list[int]]], layer: int, rank: int,
+                 lr: float, epochs: int, seed: int = 0) -> tuple[AffineMap, dict]:
+    """LoReFT в точке вызова одного слоя: h + Rᵀ(W h + b − R h), R — ортонормированные строки
+    (параметризация orthogonal). Обучение — CE имени верного действия; веса модели заморожены.
+
+    examples — (ids промпта + префикса вызова, токены имени действия). Возвращает аффинную форму
+    для вывода: δ(h) = h·(Wᵀ − Rᵀ)·R + b·R, и сведения о цене обучения.
+    """
+    import time
+
+    import torch
+    from torch.nn.utils import parametrizations
+
+    t0 = time.perf_counter()
+    torch.manual_seed(seed)
+    d = be.hidden_size
+
+    class LoReFT(torch.nn.Module):
+        def __init__(self) -> None:
+            super().__init__()
+            self.R = torch.nn.Linear(d, rank, bias=False)
+            parametrizations.orthogonal(self.R)
+            self.W = torch.nn.Linear(d, rank)
+
+        def forward(self, h):                          # h: [1, d] float32 на CPU
+            Rw = self.R.weight
+            return (self.W(h) - h @ Rw.T) @ Rw         # Rᵀ(W h + b − R h)
+
+    mod = LoReFT().float()                             # маленький модуль живёт на CPU
+    opt = torch.optim.AdamW(mod.parameters(), lr=lr, weight_decay=0.0)
+    losses = _train_at_call_point(be, mod, opt, examples, layer, epochs, seed)
     with torch.no_grad():
         R = mod.R.weight.detach().double().numpy()           # [r, d]
         W = mod.W.weight.detach().double().numpy()           # [r, d]

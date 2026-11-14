@@ -56,6 +56,9 @@ STAGES = ("data", "baseline", "probe", "vectors", "sweep", "fit", "freeze", "tes
 # Контроли зависимости от состояния (Experiment.controls) и вид цели каждой карты linmap*
 CONTROL_KINDS = ("const", "rand", "perm", "perm_action")
 _LINMAP_KIND = {"linmap": "contrast", "linmap_prompt": "prompt", "linmap_mix": "mix"}
+# Методы с одной аффинной картой (возможно, с гейтом PSR) в точке вызова одного слоя
+AFFINE_METHODS = ("linmap_lora", "linmap", "linmap_prompt", "linmap_mix", "reft", "linact", "linact_prompt",
+                  "psr", "clas")
 
 # Методы, которые сравниваются со steering в вердикте ALT (CONTEXT.md §3:
 # «если явное состояние или промпт дают то же качество дешевле — тезис отвергается»).
@@ -295,7 +298,7 @@ class Experiment:
         if isinstance(spec, AffineStackSpec):
             return ResolvedAffineStack(tuple(self._resolve_affine(p) for p in spec.parts))
         am = self.affines_by_id[spec.affine_id]
-        return ResolvedAffine(spec.layer, am.U, am.P, am.a0, spec.alpha)
+        return ResolvedAffine(spec.layer, am.U, am.P, am.a0, spec.alpha, gate_w=am.gate_w, gate_b=am.gate_b)
 
     def _run(self, method: str, steer: SteerSpec | None = None, gate: GateSpec | None = None,
              tact: TactSpec | None = None, adapter: AdapterSpec | None = None,
@@ -899,21 +902,22 @@ class Experiment:
         tasks = self._tasks("train", M.TARGET_TYPES)
         return tasks, [(t.task_id, b) for t in tasks for b in (0, 1)]
 
-    def _fit_affine_grid(self, name: str, maps: dict[int, Any], alphas: list[float],
-                         extra: dict[int, dict] | None = None, kind: str | None = None) -> dict[str, Any]:
-        """Оценка аффинных карт (слой → AffineMap) на val по сетке alpha, выбор общим правилом.
+    def _fit_affine_grid(self, name: str, maps: dict[tuple, Any], alphas: list[float],
+                         extra: dict[tuple, dict] | None = None, kind: str | None = None) -> dict[str, Any]:
+        """Оценка аффинных карт ((слой, ранг, …) → AffineMap) на val по сетке alpha, выбор общим правилом.
         act.select="val+loto" и цель без учителя-LoRA (kind) — ещё и на отложенном типе требований."""
         base = self.state["records"]["val"]["baseline"]
         bs = self.state["summaries"]["val"]["baseline"]
         loto = self.cfg.act.select == "val+loto" and kind in ("contrast", "prompt", "mix")
         res: dict[str, Any] = {"rows": [], "row": None, "select": "val+loto" if loto else "val"}
-        for (L, r), am in maps.items():
+        for key, am in maps.items():
+            L, r = key[0], key[1]
             aid = self._register_affine(am)
             for a in alphas:
                 spec = AffineSpec(aid, L, float(a))
                 recs = self.evaluate(name, "val", write=False, affine=spec, tag=f"{name} L{L}/r{r}/a{a}")
                 row = self._row(self.summarize(recs, base), bs, layer=L, rank=r, alpha=float(a),
-                                affine_id=aid, **(extra or {}).get((L, r), {}),
+                                affine_id=aid, **(extra or {}).get(key, {}),
                                 train_r2=am.info.get("train_r2"))
                 if loto:
                     ls = self._loto_summary(name, kind, L, r, float(a))
@@ -930,7 +934,10 @@ class Experiment:
         return res
 
     def _register_affine(self, am: Any) -> str:
-        aid = sha(np.concatenate([am.U.ravel(), am.P.ravel(), am.a0]).tobytes(), 12)
+        parts = [am.U.ravel(), am.P.ravel(), am.a0]
+        if am.gate_w is not None:                       # без гейта id прежний (кэш решений не меняется)
+            parts += [am.gate_w, np.array([am.gate_b], np.float32)]
+        aid = sha(np.concatenate(parts).tobytes(), 12)
         self.affines_by_id[aid] = am
         return aid
 
@@ -938,8 +945,7 @@ class Experiment:
         adir = self.dir / "affine"
         adir.mkdir(exist_ok=True)
         for aid in ids:
-            am = self.affines_by_id[aid]
-            np.savez(adir / f"{name}_{aid}.npz", U=am.U, P=am.P, a0=am.a0)
+            np.savez_compressed(adir / f"{name}_{aid}.npz", **_affine_arrays(self.affines_by_id[aid]))
 
     def _seconds_per_prompt(self, tag: str, fn: Any, prompts: list[Prompt], k: int = 4) -> float:
         """Цена без кэша (кэш активаций её прячет): среднее время fn на первых k промптах.
@@ -1013,6 +1019,7 @@ class Experiment:
         lk = ",".join(map(str, layers))
         per = self._seconds_per_prompt(f"call_point:{lk}", lambda p: self.backend.record_call_point(p, layers),
                                        prompts)
+        tper = 0.0                                   # учитель (LoRA или промпт) — отдельно от состояний базы
         if kind == "lora":
             specs = self._specs_for("lora")
             if specs is None:
@@ -1021,7 +1028,7 @@ class Experiment:
             hl = self._call_point_acts(prompts, layers, ad)
             out["D"] = {L: np.stack([x[L] for x in hl]) - H[L] for L in layers}
             out["teacher"] = specs["adapter"].adapter_id
-            per += self._seconds_per_prompt(f"call_point@{ad.adapter_id}:{lk}",
+            tper = self._seconds_per_prompt(f"call_point@{ad.adapter_id}:{lk}",
                                             lambda p: self.backend.record_call_point(p, layers, ad), prompts)
         elif kind == "contrast":
             ok = self._train_ok(M.TARGET_TYPES)
@@ -1045,7 +1052,7 @@ class Experiment:
                 self.backend.record_call_point(tp, layers)
                 self.backend.decide(tp, self.cfg.decision.mode, None, self.cfg.decision.temperature, 0)
 
-            per += self._seconds_per_prompt(f"teacher:{self.cfg.act.teacher}:{lk}", teach, prompts)
+            tper = self._seconds_per_prompt(f"teacher:{self.cfg.act.teacher}:{lk}", teach, prompts)
             self.log(f"учитель {self.cfg.act.teacher} на train: успех {out['teacher_train_success']:.3f} "
                      f"(база {out['base_train_success']:.3f})")
         elif kind == "mix":
@@ -1055,12 +1062,13 @@ class Experiment:
                     return t
             out["D"] = {L: IV.mix_targets(tp["D"][L], tc["D"][L], tp["teacher_ok"]) for L in layers}
             out.update({k: tp[k] for k in ("teacher", "teacher_train_success", "base_train_success")})
-            out["acts_seconds"] = tp["acts_seconds"]       # те же активации и тот же учитель
+            out["acts_seconds"], out["teacher_seconds"] = tp["acts_seconds"], tp["teacher_seconds"]  # те же
             self._targets[kind] = out
             return out
         else:
             raise KeyError(kind)
         out["acts_seconds"] = round(per * len(prompts), 1)
+        out["teacher_seconds"] = round(tper * len(prompts), 1)
         self._targets[kind] = out
         return out
 
@@ -1117,8 +1125,6 @@ class Experiment:
     def _loto_summary(self, name: str, kind: str, L: int, r: int, alpha: float) -> dict[str, Any]:
         """Успех на отложенных типах: для каждого типа из act.loto_kinds карта подгоняется без его
         задач и оценивается на них; решения всех типов сводятся в одну сводку."""
-        from . import interventions as IV
-
         c = self.cfg.act
         recs: list[dict] = []
         base: list[dict] = []
@@ -1129,10 +1135,9 @@ class Experiment:
             t = self._fold_targets(kind, k)
             if "reason" in t:
                 raise ValueError(f"LOTO {name}/{k}: {t['reason']}")
-            mk = (kind, k, L, r)
+            mk = (_map_family(name), kind, k, L, r)
             if mk not in self._loto_maps:
-                self._loto_maps[mk] = self._register_affine(
-                    IV.fit_affine(t["H"][L], t["D"][L], r, c.n_pcs, c.ridge, self.cfg.data.seed))
+                self._loto_maps[mk] = self._register_affine(self._fit_map(name, kind, t["H"][L], t["D"][L], r))
             recs += self.evaluate(name, split, write=False, affine=AffineSpec(self._loto_maps[mk], L, alpha),
                                   tag=f"{name} loto:{k} L{L}/r{r}/a{alpha}")
             base += b
@@ -1140,21 +1145,36 @@ class Experiment:
             raise ValueError("LOTO: в train нет задач ни одного типа из act.loto_kinds")
         return self.summarize(recs, base)
 
-    def _fit_linmap_family(self, name: str, kind: str) -> dict[str, Any]:
-        """Один слой: карта в закрытой форме для каждого (слой, ранг), сила — по сетке на val."""
+    def _fit_map(self, name: str, kind: str, H: np.ndarray, D: np.ndarray, r: int) -> Any:
+        """Карта метода по целям (H, D) одного слоя: linmap* — fit_affine (ранг r); linact* — Linear-AcT
+        (диагональ; цель — распределение верных состояний / состояний учителя); psr — PSR (гейт, ранг 1)."""
         from . import interventions as IV
 
+        c, seed = self.cfg.act, self.cfg.data.seed
+        fam = _map_family(name)
+        if fam == "linact":
+            return IV.fit_linear_act(H, IV.act_target_states(H, D, kind))
+        if fam == "psr":
+            return IV.fit_psr(H, D, c.psr_steps, c.psr_lr, seed)
+        return IV.fit_affine(H, D, r, c.n_pcs, c.ridge, seed)
+
+    def _fit_linmap_family(self, name: str, kind: str) -> dict[str, Any]:
+        """Один слой: карта по целям для каждого (слой, ранг), сила — по сетке на val. Ранг у linmap* —
+        из act.ranks; у Linear-AcT 0 (диагональная карта), у PSR 1 (одно направление с гейтом)."""
         t = self._linmap_targets(kind)
         if "reason" in t:
             return {"rows": [], "row": None, "reason": t["reason"]}
         c = self.cfg.act
+        fam = _map_family(name)
+        ranks = {"linact": [0], "psr": [1]}.get(fam, c.ranks)
+        alphas = {"linact": c.act_alphas, "psr": c.psr_alphas}.get(fam, c.alphas)
         maps, t0 = {}, time.perf_counter()
         for L in t["layers"]:
-            for r in c.ranks:
-                maps[(L, r)] = IV.fit_affine(t["H"][L], t["D"][L], r, c.n_pcs, c.ridge, self.cfg.data.seed)
-        cost = {"acts_seconds": t["acts_seconds"], "fit_seconds": round(time.perf_counter() - t0, 1),
-                "n_examples": t["n_examples"]}
-        res = self._fit_affine_grid(name, maps, c.alphas, kind=kind)
+            for r in ranks:
+                maps[(L, r)] = self._fit_map(name, kind, t["H"][L], t["D"][L], r)
+        cost = {"acts_seconds": t["acts_seconds"], "teacher_seconds": t.get("teacher_seconds", 0.0),
+                "fit_seconds": round(time.perf_counter() - t0, 1), "n_examples": t["n_examples"]}
+        res = self._fit_affine_grid(name, maps, alphas, kind=kind)
         res["cost"] = cost
         res.update({k: t[k] for k in ("teacher", "teacher_train_success", "base_train_success") if k in t})
         return res
@@ -1174,6 +1194,58 @@ class Experiment:
     def _fit_linmap_mix(self) -> dict[str, Any]:
         """Цель учителя-промпта, где он прав; иначе центроид верных состояний базы."""
         return self._fit_linmap_family("linmap_mix", "mix")
+
+    def _fit_linact(self) -> dict[str, Any]:
+        """Linear-AcT: перенос распределения состояний базы в распределение её верных состояний."""
+        return self._fit_linmap_family("linact", "contrast")
+
+    def _fit_linact_prompt(self) -> dict[str, Any]:
+        """Linear-AcT: перенос в распределение состояний учителя-промпта там, где он прав."""
+        return self._fit_linmap_family("linact_prompt", "prompt")
+
+    def _fit_psr(self) -> dict[str, Any]:
+        """PSR: те же цели, что у linmap_prompt (учитель-промпт), форма ReLU(h·w + b)·z, градиент."""
+        return self._fit_linmap_family("psr", "prompt")
+
+    def _fit_clas(self) -> dict[str, Any]:
+        """CLAS в точке вызова: направление — разность средних верных и неверных состояний базы на train
+        (DiffMean), коэффициенты c — градиентом по CE имени верного действия (те же примеры, что у LoRA
+        и LoReFT); веса модели заморожены. Обученные карты кэшируются по данным и гиперпараметрам."""
+        from . import interventions as IV
+
+        t = self._linmap_targets("contrast")
+        if "reason" in t:
+            return {"rows": [], "row": None, "reason": t["reason"]}
+        tasks, keys = self._train_changing()
+        by = {t_.task_id: t_ for t_ in tasks}
+        examples = [self.backend.reft_example(self._prompt(by[tid], b), sorted(by[tid].branch(b).allowed_actions)[0])
+                    for tid, b in keys]
+        ok = np.asarray(t["base_ok"], dtype=bool)
+        c, seed = self.cfg.act, self.cfg.data.seed
+        data_id = sha(examples, 12)
+        cdir = self.store.cache_dir(self.backend.model_key) / "clas"
+        cdir.mkdir(exist_ok=True)
+        maps, extra = {}, {}
+        for L in self._act_layers(c.clas_layer_fracs):
+            H = np.asarray(t["H"][L], dtype=np.float64)
+            dvec = H[ok].mean(0) - H[~ok].mean(0)
+            for lr in c.clas_lrs:
+                cid = sha([self.backend.model_key, data_id, L, sha(dvec.tobytes(), 12), lr, c.clas_lr_bias,
+                           c.clas_epochs, seed, "clas"], 12)
+                f = cdir / f"{cid}.npz"
+                if f.exists():
+                    z = np.load(f, allow_pickle=False)
+                    am = IV.AffineMap(z["U"], z["P"], z["a0"], {"rank": 1, "layer": L})
+                    info = json.loads(str(z["info"]))
+                else:
+                    self.log(f"clas: обучение L{L}, lr {lr} на {len(examples)} примерах …")
+                    am, info = self.backend.train_clas(examples, L, dvec, lr, c.clas_lr_bias, c.clas_epochs, seed)
+                    np.savez(f, U=am.U, P=am.P, a0=am.a0, info=json.dumps(info))
+                    self.log(f"clas: L{L}/lr {lr} готов за {info['train_seconds']} с, loss {info['epoch_losses']}")
+                maps[(L, 1, lr)] = am
+                extra[(L, 1, lr)] = {"lr": lr, "train_seconds": info["train_seconds"],
+                                     "n_trainable": info["n_trainable"]}
+        return self._fit_affine_grid("clas", maps, c.clas_alphas, extra)
 
     def _fit_stack(self, name: str, parent: str, kind: str) -> dict[str, Any]:
         """Все слои сразу; бюджет ранга R = stack_rank × слоёв и сила A — по слоям на симплексе:
@@ -1236,22 +1308,24 @@ class Experiment:
         rdir = self.store.cache_dir(self.backend.model_key) / "reft"
         rdir.mkdir(exist_ok=True)
         maps, extra = {}, {}
+        grid = c.reft_grid or [{"rank": c.reft_rank, "lr": c.reft_lr, "epochs": c.reft_epochs}]
         for L in self._act_layers(c.reft_layer_fracs):
-            rid = sha([self.backend.model_key, data_id, L, c.reft_rank, c.reft_lr, c.reft_epochs,
-                       self.cfg.data.seed], 12)
-            f = rdir / f"{rid}.npz"
-            if f.exists():
-                z = np.load(f, allow_pickle=False)
-                am = IV.AffineMap(z["U"], z["P"], z["a0"], {"rank": c.reft_rank, "layer": L})
-                info = json.loads(str(z["info"]))
-            else:
-                self.log(f"reft: обучение L{L}, ранг {c.reft_rank} на {len(examples)} примерах …")
-                am, info = self.backend.train_reft(examples, L, c.reft_rank, c.reft_lr, c.reft_epochs,
-                                                   self.cfg.data.seed)
-                np.savez(f, U=am.U, P=am.P, a0=am.a0, info=json.dumps(info))
-                self.log(f"reft: L{L} готов за {info['train_seconds']} с, loss по эпохам {info['epoch_losses']}")
-            maps[(L, c.reft_rank)] = am
-            extra[(L, c.reft_rank)] = {"train_seconds": info["train_seconds"], "n_trainable": info["n_trainable"]}
+            for g in grid:
+                rank, lr, epochs = int(g["rank"]), float(g["lr"]), int(g["epochs"])
+                rid = sha([self.backend.model_key, data_id, L, rank, lr, epochs, self.cfg.data.seed], 12)
+                f = rdir / f"{rid}.npz"
+                if f.exists():
+                    z = np.load(f, allow_pickle=False)
+                    am = IV.AffineMap(z["U"], z["P"], z["a0"], {"rank": rank, "layer": L})
+                    info = json.loads(str(z["info"]))
+                else:
+                    self.log(f"reft: обучение L{L}, ранг {rank}, lr {lr}, {epochs} эп. на {len(examples)} примерах …")
+                    am, info = self.backend.train_reft(examples, L, rank, lr, epochs, self.cfg.data.seed)
+                    np.savez(f, U=am.U, P=am.P, a0=am.a0, info=json.dumps(info))
+                    self.log(f"reft: L{L} готов за {info['train_seconds']} с, loss по эпохам {info['epoch_losses']}")
+                maps[(L, rank, lr, epochs)] = am
+                extra[(L, rank, lr, epochs)] = {"lr": lr, "epochs": epochs, "train_seconds": info["train_seconds"],
+                                                "n_trainable": info["n_trainable"]}
         return self._fit_affine_grid("reft", maps, [1.0], extra)
 
     def _fit_cast(self) -> dict[str, Any]:
@@ -1324,7 +1398,7 @@ class Experiment:
             return {"tact": self._tact_spec(r)}
         if method == "lora":
             return {"adapter": AdapterSpec(r["adapter_id"], r["path"])}
-        if method in ("linmap_lora", "linmap", "linmap_prompt", "linmap_mix", "reft"):
+        if method in AFFINE_METHODS:
             return {"affine": AffineSpec(r["affine_id"], r["layer"], r["alpha"])}
         if method in ("linmap_stack", "linmap_prompt_stack"):
             return {"affine": AffineStackSpec(tuple(AffineSpec(i, L, a) for i, L, a in
@@ -1751,7 +1825,8 @@ class Experiment:
                     "linmap_mix": ("affine_id", "layer", "rank", "alpha"),
                     "linmap_stack": ("affine_ids", "layers", "ranks", "alphas", "alloc", "alpha"),
                     "linmap_prompt_stack": ("affine_ids", "layers", "ranks", "alphas", "alloc", "alpha"),
-                    "reft": ("affine_id", "layer", "rank", "alpha"),
+                    **{a: ("affine_id", "layer", "rank", "alpha")
+                       for a in ("reft", "linact", "linact_prompt", "psr", "clas")},
                     "cast": ("cond_layer", "cond_id", "theta", "direction", "layer", "vector_id", "alpha"),
                     "steering_gated": ("layer", "window", "alpha", "vector_id", "gate_id", "threshold"),
                     "tact": ("axes_id", "layers", "k", "lam"),
@@ -1777,10 +1852,9 @@ class Experiment:
         if "steering_gated" in methods:
             g = self.gates_by_id[methods["steering_gated"]["gate_id"]]
             np.savez(fdir / f"{fid}_gate.npz", **{k: np.asarray(x) for k, x in g.items()})
-        for m in ("linmap_lora", "linmap", "linmap_prompt", "linmap_mix", "reft"):
+        for m in AFFINE_METHODS:
             if m in methods:
-                am = self.affines_by_id[methods[m]["affine_id"]]
-                np.savez(fdir / f"{fid}_{m}.npz", U=am.U, P=am.P, a0=am.a0)
+                np.savez_compressed(fdir / f"{fid}_{m}.npz", **_affine_arrays(self.affines_by_id[methods[m]["affine_id"]]))
         for m in ("linmap_stack", "linmap_prompt_stack"):
             if m in methods:
                 for aid, L in zip(methods[m]["affine_ids"], methods[m]["layers"]):
@@ -1997,6 +2071,33 @@ class Experiment:
 
         return pd.DataFrame(self.state.get("sweep_rows") or [])
 
+    def cost_table(self, split: str = "val"):
+        """Цена методов раздельно: подготовка и применение (замечание тимлида 2026-11-04).
+        Подготовка: states_s — состояния базы в точке вызова на train; teacher_s — учитель (генерация
+        учителя-промпта или прогон LoRA-учителя); fit_s — подгонка всех карт в закрытой форме; train_s —
+        обучение градиентом выбранной конфигурации, train_grid_s — всей сетки. Подбор на val не входит.
+        Применение (сплит split): задержка p50 на решение, токены и вызовы модели на решение."""
+        import pandas as pd
+
+        fitted = self.state.get("fitted") or {}
+        rows = []
+        for m, s in (self.state["summaries"].get(split) or {}).items():
+            f = fitted.get(m.partition("@")[0]) or {}
+            r = f.get("row_val" if m.endswith("@val") else "row") or {}
+            cost = f.get("cost") or {}
+            seen: dict[str, float] = {}
+            for x in f.get("rows") or []:
+                k = x.get("adapter_id") or x.get("affine_id")
+                if x.get("train_seconds") is not None and k is not None:
+                    seen[k] = float(x["train_seconds"])
+            am = self.affines_by_id.get(r["affine_id"]) if r.get("affine_id") in self.affines_by_id else None
+            rows.append({"method": m, "states_s": cost.get("acts_seconds"), "teacher_s": cost.get("teacher_seconds"),
+                         "fit_s": cost.get("fit_seconds"), "train_s": r.get("train_seconds"),
+                         "train_grid_s": round(sum(seen.values()), 1) if seen else None,
+                         "n_params": am.n_params() if am is not None else r.get("n_trainable"),
+                         "p50_ms": s["latency_p50_ms"], "tokens": s["tokens_mean"], "calls": s["model_calls_mean"]})
+        return pd.DataFrame(rows)
+
     def fit_table(self, method: str):
         import pandas as pd
 
@@ -2087,6 +2188,18 @@ class Experiment:
         self._write_manifest()
         self._update_index()
         return md
+
+
+def _map_family(name: str) -> str:
+    """Как подгоняется карта метода по целям (H, D): linact — Linear-AcT, psr — PSR, иначе linmap."""
+    return "linact" if name.startswith("linact") else "psr" if name == "psr" else "linmap"
+
+
+def _affine_arrays(am: Any) -> dict[str, np.ndarray]:
+    out = {"U": am.U, "P": am.P, "a0": am.a0}
+    if am.gate_w is not None:
+        out.update(gate_w=am.gate_w, gate_b=np.array([am.gate_b], np.float32))
+    return out
 
 
 def _paired_dict(pe: M.PairedEstimate) -> dict[str, Any]:

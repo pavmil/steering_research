@@ -506,12 +506,18 @@ class AffineHook(_WindowHook):
     при выводе. Вычисляется в float32, результат — в dtype модели.
     """
 
-    def __init__(self, layer: int, window: PositionWindow, U: Any, P: Any, a0: Any, alpha: float = 1.0):
+    def __init__(self, layer: int, window: PositionWindow, U: Any, P: Any, a0: Any, alpha: float = 1.0,
+                 gate_w: Any = None, gate_b: float = 0.0):
         super().__init__()
         self.layer, self.window, self.alpha = layer, window, float(alpha)
         self.U, self.P, self.a0 = np.asarray(U, np.float32), np.asarray(P, np.float32), np.asarray(a0, np.float32)
         if self.U.shape[1] != self.P.shape[0] or self.U.shape[0] != self.P.shape[1] != self.a0.shape[0]:
             raise ValueError(f"bad affine shapes U{self.U.shape} P{self.P.shape} a0{self.a0.shape}")
+        # гейт PSR: поправка умножается на ReLU(h·gate_w + gate_b); None — без гейта
+        self.gate_w = None if gate_w is None else np.asarray(gate_w, np.float32)
+        self.gate_b = float(gate_b)
+        if self.gate_w is not None and self.gate_w.shape != self.a0.shape:
+            raise ValueError(f"bad gate shape {self.gate_w.shape}")
         self._t: tuple | None = None
 
     # Всегда активен: при alpha = 0 поправка нулевая, но позиция засчитывается — проверка
@@ -521,18 +527,22 @@ class AffineHook(_WindowHook):
         import torch
 
         if self._t is None or self._t[0].device != hidden.device:
+            g = self.gate_w if self.gate_w is not None else np.zeros(0, np.float32)
             self._t = tuple(torch.as_tensor(x, dtype=torch.float32, device=hidden.device)
-                            for x in (self.U, self.P, self.a0))
-        U, P, a0 = self._t
+                            for x in (self.U, self.P, self.a0, g))
+        U, P, a0, gw = self._t
         x = hidden[:, mask, :].float()
-        hidden[:, mask, :] = (x + self.alpha * ((x @ U) @ P + a0)).to(hidden.dtype)
+        delta = (x @ U) @ P + a0
+        if self.gate_w is not None:
+            delta = delta * torch.relu(x @ gw + self.gate_b)[..., None]
+        hidden[:, mask, :] = (x + self.alpha * delta).to(hidden.dtype)
         return hidden
 
 
 @contextmanager
 def affine(model: Any, layer: int, window: PositionWindow, U: Any, P: Any, a0: Any,
-           alpha: float = 1.0) -> Iterator[AffineHook]:
-    hook = AffineHook(layer, window, U, P, a0, alpha)
+           alpha: float = 1.0, gate_w: Any = None, gate_b: float = 0.0) -> Iterator[AffineHook]:
+    hook = AffineHook(layer, window, U, P, a0, alpha, gate_w, gate_b)
     hook.attach(model)
     try:
         yield hook
@@ -544,7 +554,8 @@ def affine(model: Any, layer: int, window: PositionWindow, U: Any, P: Any, a0: A
 def affine_stack(model: Any, parts: Sequence[Any]) -> Iterator["HookGroup"]:
     """Аффинные поправки на нескольких слоях (части — с полями layer, window, U, P, a0, alpha).
     Проверять group.n_applied == len(window): каждый слой отработал на всех позициях окна."""
-    hooks = [AffineHook(p.layer, p.window, p.U, p.P, p.a0, p.alpha) for p in parts]
+    hooks = [AffineHook(p.layer, p.window, p.U, p.P, p.a0, p.alpha, getattr(p, "gate_w", None),
+                        getattr(p, "gate_b", 0.0)) for p in parts]
     for h in hooks:
         h.attach(model)
     try:

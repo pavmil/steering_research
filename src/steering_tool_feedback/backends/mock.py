@@ -239,6 +239,18 @@ class MockBackend:
         return am, {"train_seconds": 0.0, "epoch_losses": [], "n_trainable": 2 * rank * d + rank,
                     "n_examples": len(examples)}
 
+    def train_clas(self, examples, layer, direction, lr, lr_bias, epochs, seed=0):
+        from ..interventions import AffineMap
+
+        self.calls["train"] += 1
+        rng = np.random.default_rng(seed + layer)
+        dvec = np.asarray(direction, np.float64) / max(np.linalg.norm(direction), 1e-12)
+        cw = 0.01 * rng.normal(size=self.hidden_size)
+        am = AffineMap(cw[:, None].astype(np.float32), dvec[None, :].astype(np.float32), (0.1 * dvec).astype(np.float32),
+                       {"rank": 1, "layer": layer, "lr": lr, "lr_bias": lr_bias, "epochs": epochs})
+        return am, {"train_seconds": 0.0, "epoch_losses": [], "n_trainable": self.hidden_size + 1,
+                    "n_examples": len(examples)}
+
     def train_adapter(self, examples, lora_cfg, lr, epochs, out_dir):
         self.calls["train"] += 1
         Path(out_dir).mkdir(parents=True, exist_ok=True)

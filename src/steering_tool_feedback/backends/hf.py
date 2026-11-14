@@ -169,7 +169,8 @@ class HFBackend:
         if isinstance(steer, ResolvedTact):
             return ST.drift_clamp(self.model, steer.axes, steer.window, steer.k, steer.lam)
         if isinstance(steer, ResolvedAffine):
-            return ST.affine(self.model, steer.layer, steer.window, steer.U, steer.P, steer.a0, steer.alpha)
+            return ST.affine(self.model, steer.layer, steer.window, steer.U, steer.P, steer.a0, steer.alpha,
+                             steer.gate_w, steer.gate_b)
         if isinstance(steer, ResolvedAffineStack):
             return ST.affine_stack(self.model, steer.parts)
         return ST.steering(self.model, steer.vector,
@@ -479,6 +480,11 @@ class HFBackend:
         from ..interventions import train_loreft
 
         return train_loreft(self, examples, layer, rank, lr, epochs, seed)
+
+    def train_clas(self, examples, layer, direction, lr, lr_bias, epochs, seed=0):
+        from ..interventions import train_clas
+
+        return train_clas(self, examples, layer, direction, lr, lr_bias, epochs, seed)
 
     def train_adapter(self, examples, lora_cfg, lr, epochs, out_dir) -> dict[str, Any]:
         from ..finetune import train_lora

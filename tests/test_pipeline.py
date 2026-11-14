@@ -806,6 +806,50 @@ def test_controls_on_mock(root):
     assert ctl and any(np.allclose(np.load(f)["U"], 0) for f in ctl)
 
 
+BASELINE_METHODS = ["baseline", "linmap_prompt", "linact", "linact_prompt", "psr", "clas", "reft"]
+
+
+def test_baseline_methods_on_mock(root):
+    import pandas as pd
+
+    ov = {"eval.methods": BASELINE_METHODS, "act.select": "val+loto", "act.ranks": [8],
+          "act.alphas": [0.5, 1.0, 2.0], "transfer.n_tasks": 40, "transfer.episode_methods": [],
+          "act.reft_grid": [{"rank": 2, "lr": 1e-3, "epochs": 1}, {"rank": 4, "lr": 2e-3, "epochs": 2}]}
+    exp = _exp(root, **ov)
+    exp.run("fit")
+    f = exp.state["fitted"]
+    for m in ("linact", "linact_prompt", "psr"):
+        assert f[m]["select"] == "val+loto" and f[m]["rows"], m
+        assert all(r["loto_success"] is not None for r in f[m]["rows"])
+    assert {r["rank"] for r in f["linact"]["rows"]} == {0} and {r["rank"] for r in f["psr"]["rows"]} == {1}
+    assert {r["alpha"] for r in f["linact"]["rows"]} == set(exp.cfg.act.act_alphas)
+    # LoReFT — сетка (ранг, lr, эпохи) на каждом слое; CLAS — ранг 1, единичное направление, сетка lr
+    assert {(r["rank"], r["lr"], r["epochs"]) for r in f["reft"]["rows"]} == {(2, 1e-3, 1), (4, 2e-3, 2)}
+    assert {r["lr"] for r in f["clas"]["rows"]} == set(exp.cfg.act.clas_lrs)
+    am = exp.affines_by_id[f["clas"]["rows"][0]["affine_id"]]
+    assert am.U.shape[1] == 1 and abs(np.linalg.norm(am.P) - 1) < 1e-5
+    # PSR — карта с гейтом, сохраняется вместе с гейтом
+    pa = exp.affines_by_id[f["psr"]["rows"][0]["affine_id"]]
+    assert pa.gate_w is not None
+    saved = list((exp.dir / "affine").glob("psr_*.npz"))
+    assert saved and "gate_w" in np.load(saved[0]).files
+    exp.transfer()
+    for m in ("linact", "linact_prompt", "psr", "clas", "reft"):
+        if f[m]["row"] is not None:
+            assert m in exp.state["summaries"]["transfer:seen"]
+    # цена: подготовка (состояния, учитель, подгонка / обучение) и применение — раздельно
+    ct = exp.cost_table("transfer:seen").set_index("method")
+    assert ct.loc["linmap_prompt", "teacher_s"] >= 0 and ct.loc["linmap_prompt", "fit_s"] >= 0
+    assert pd.isna(ct.loc["baseline", "states_s"]) and ct.loc["baseline", "p50_ms"] >= 0
+    if "reft" in ct.index:
+        assert ct.loc["reft", "train_grid_s"] >= ct.loc["reft", "train_s"] and ct.loc["reft", "n_params"] > 0
+    # повтор — всё из кэша, включая обучение CLAS и LoReFT
+    be = MockBackend()
+    exp2 = _exp(root, backend=be, **ov)
+    exp2.run("fit")
+    assert be.calls == {"decide": 0, "record": 0, "train": 0}
+
+
 def test_global_slice_on_mock(root):
     with pytest.raises(ValueError, match="эпизоды не определены"):
         _exp(root, **{**G1_OV, "episode.enabled": True})
@@ -872,3 +916,36 @@ def test_gate_h4_prime():
     # выигрыш на срезе, где метод сломал специфичность, не засчитывается
     assert G.h4_prime([row("a", 0.05, 0.3, ec=False)], True).status == "inconclusive"
     assert G.h4_prime([row("a", -0.3, -0.05, eg=False)], True).status == "inconclusive"
+
+
+
+@pytest.mark.model
+def test_hf_gated_affine_and_clas(chatml_tokenizer):
+    pytest.importorskip("torch")
+    from conftest import make_tiny_llama
+    from steering_tool_feedback import interventions as IV
+    from steering_tool_feedback.backends import ResolvedAffine
+    from steering_tool_feedback.backends.hf import HFBackend
+
+    be = HFBackend(make_tiny_llama(vocab=len(chatml_tokenizer)), chatml_tokenizer, "tiny", "cpu")
+    tasks = [t for t in S.build_pilot_set(30, seed=0) if t.pair_type == "changing"][:4]
+    ps = [be.prompt(t.prompt(1), t.essential_field(1), S.tools_schema()) for t in tasks]
+    d = be.hidden_size
+    rng = np.random.default_rng(0)
+    U, P, a0 = np.zeros((d, 1)), np.zeros((1, d)), rng.normal(size=d)
+    base = be.decide(ps[0], "scored", None, 0.0, 0).scores
+    shut = be.decide(ps[0], "scored", ResolvedAffine(2, U, P, a0, 1.0, gate_w=np.zeros(d), gate_b=-1.0), 0.0, 0)
+    opened = be.decide(ps[0], "scored", ResolvedAffine(2, U, P, a0, 1.0, gate_w=np.zeros(d), gate_b=1.0), 0.0, 0)
+    plain = be.decide(ps[0], "scored", ResolvedAffine(2, U, P, a0, 1.0), 0.0, 0)
+    assert shut.hook_applied == 1 and max(abs(base[k] - shut.scores[k]) for k in base) < 1e-5
+    assert max(abs(plain.scores[k] - opened.scores[k]) for k in base) < 1e-5
+    assert max(abs(base[k] - opened.scores[k]) for k in base) > 1e-4
+    # CLAS: loss падает, карта ранга 1 вдоль заданного направления, веса модели снова обучаемы
+    gold = [sorted(t.branch(1).allowed_actions)[0] for t in tasks]
+    ex = [be.reft_example(p, g) for p, g in zip(ps, gold)]
+    dvec = rng.normal(size=d)
+    am, info = IV.train_clas(be, ex, layer=2, direction=dvec, lr=1e-2, lr_bias=0.1, epochs=4)
+    assert info["epoch_losses"][-1] < info["epoch_losses"][0], info
+    assert am.U.shape == (d, 1) and np.allclose(am.P[0], dvec / np.linalg.norm(dvec), atol=1e-5)
+    assert np.allclose(np.cross(am.a0[:3], am.P[0][:3]), 0, atol=1e-5)
+    assert all(p.requires_grad for p in be.model.parameters())

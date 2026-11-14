@@ -52,6 +52,8 @@ class ResolvedAffine:
     a0: Any
     alpha: float = 1.0
     window: PositionWindow | None = None
+    gate_w: Any = None          # PSR: поправка умножается на ReLU(h·gate_w + gate_b)
+    gate_b: float = 0.0
 
 
 @dataclass

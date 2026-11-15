@@ -806,6 +806,31 @@ def test_controls_on_mock(root):
     assert ctl and any(np.allclose(np.load(f)["U"], 0) for f in ctl)
 
 
+
+def test_controls_need_groups_and_n_perm(root):
+    import pandas as pd
+
+    ov = {"eval.methods": ["baseline", "linmap_prompt", "linmap_mix"], "act.ranks": [8],
+          "act.alphas": [0.5, 1.0, 2.0], "transfer.n_tasks": 40, "transfer.episode_methods": []}
+    exp = _exp(root, **ov)
+    exp.run("fit")
+    out = exp.controls(methods=("linmap_prompt", "linmap_mix"), kinds=("perm_action", "perm_action_need"),
+                       n_perm=2, derange=True)
+    rows = pd.DataFrame(out["rows"])
+    assert out["n_perm"] == 2 and out["derange"] is True
+    done = [m for m in ("linmap_prompt", "linmap_mix") if exp.state["fitted"][m]["row"] is not None]
+    assert done and set(rows["method"]) == set(done) and set(rows["split"]) == {"val"}
+    for m in done:
+        sub = rows[rows["method"] == m]
+        assert set(sub["control"]) == {"perm_action0", "perm_action1", "perm_action_need0", "perm_action_need1"}
+        assert all(sub["alpha"] == exp.state["fitted"][m]["row"]["alpha"])          # n_perm > 1 — только та же сила
+        assert all((sub["moved"] > 0) & (sub["moved"] <= 1))
+        g = out["groups"][m]
+        assert sum(g["perm_action"].values()) == sum(g["perm_action_need"].values())
+        assert all("|" in k for k in g["perm_action_need"]) and len(g["perm_action_need"]) >= len(g["perm_action"])
+    with pytest.raises(ValueError):
+        exp.controls(methods=("linmap_prompt",), kinds=("perm_need_typo",))
+
 BASELINE_METHODS = ["baseline", "linmap_prompt", "linact", "linact_prompt", "psr", "clas", "reft"]
 
 

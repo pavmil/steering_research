@@ -446,6 +446,31 @@ def test_state_dependence_controls():
     assert np.allclose(IV.permuted_targets(Dz, None, seed=0)[:10], 0)
 
 
+
+def test_permuted_targets_derange_and_moved_share():
+    from steering_tool_feedback import interventions as IV
+
+    rng = np.random.default_rng(3)
+    D = rng.normal(size=(30, 5))
+    D[:4] = 0
+    g = np.array(["a|x"] * 12 + ["a|y"] * 2 + ["b|x"] * 15 + ["c|z"])     # группа из одной строки — последняя
+    P = IV.permuted_targets(D, g, seed=1, derange=True)
+    assert np.allclose(P[:4], 0) and np.allclose(P[-1], D[-1])
+    for key in ("a|x", "a|y", "b|x"):
+        idx = np.where((g == key) & np.any(D != 0, axis=1))[0]
+        assert sorted(map(tuple, np.round(P[idx], 8))) == sorted(map(tuple, np.round(D[idx], 8)))
+        assert all(not np.allclose(P[i], D[i]) for i in idx)            # ни одна строка не осталась своей
+    assert IV.moved_share(D, P) == (len(D) - 4 - 1) / (len(D) - 4)
+    # derange=False — прежняя перестановка (воспроизводимость ноутбука 13)
+    old = D.copy()
+    r = np.random.default_rng(1)
+    for key in sorted(set(g[4:]), key=str):
+        idx = np.where((g == key) & np.any(D != 0, axis=1))[0]
+        old[idx] = D[r.permutation(idx)]
+    assert np.allclose(IV.permuted_targets(D, g, seed=1), old)
+    with pytest.raises(ValueError):
+        IV.permuted_targets(D, [("a", "x")] * len(D))                   # кортежи — двумерный массив меток
+
 def test_linear_act_psr_and_gate():
     from steering_tool_feedback import interventions as IV
 
@@ -457,6 +482,7 @@ def test_linear_act_psr_and_gate():
     out = src + am(src)                                  # перенос распределения по каждому измерению
     assert np.allclose(out.mean(0), tgt.mean(0), atol=0.15) and np.allclose(out.std(0), tgt.std(0), atol=0.1)
     assert np.allclose(am.U, np.diag(np.diag(am.U))) and np.allclose(am.P, np.eye(d))
+    assert am.n_params() == 2 * d                       # ω и β по каждому измерению, а не плотная d×d
     # выборка цели из тех же (H, D), что у linmap
     H = rng.normal(size=(10, d))
     D = np.zeros_like(H)
@@ -471,7 +497,7 @@ def test_linear_act_psr_and_gate():
     D = np.maximum(H @ w + b, 0)[:, None] * z
     ps = IV.fit_psr(H, D, steps=1500, lr=2e-2)
     assert ps.gate_w is not None and ps.info["train_r2"] > 0.9, ps.info
-    assert 0.2 < ps.info["gate_open"] < 0.9 and ps.n_params() == 4 * d + 1
+    assert 0.2 < ps.info["gate_open"] < 0.9 and ps.n_params() == 2 * d + 1                # w, b, z
     closed = IV.AffineMap(ps.U, ps.P, ps.a0, {}, np.zeros(d, np.float32), -1.0)
     assert np.allclose(closed(H), 0)
 

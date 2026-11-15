@@ -482,6 +482,7 @@ def test_linear_act_psr_and_gate():
     out = src + am(src)                                  # перенос распределения по каждому измерению
     assert np.allclose(out.mean(0), tgt.mean(0), atol=0.15) and np.allclose(out.std(0), tgt.std(0), atol=0.1)
     assert np.allclose(am.U, np.diag(np.diag(am.U))) and np.allclose(am.P, np.eye(d))
+    assert am.n_params() == 2 * d                       # ω и β по каждому измерению, а не плотная d×d
     # выборка цели из тех же (H, D), что у linmap
     H = rng.normal(size=(10, d))
     D = np.zeros_like(H)
@@ -496,7 +497,7 @@ def test_linear_act_psr_and_gate():
     D = np.maximum(H @ w + b, 0)[:, None] * z
     ps = IV.fit_psr(H, D, steps=1500, lr=2e-2)
     assert ps.gate_w is not None and ps.info["train_r2"] > 0.9, ps.info
-    assert 0.2 < ps.info["gate_open"] < 0.9 and ps.n_params() == 4 * d + 1
+    assert 0.2 < ps.info["gate_open"] < 0.9 and ps.n_params() == 2 * d + 1                # w, b, z
     closed = IV.AffineMap(ps.U, ps.P, ps.a0, {}, np.zeros(d, np.float32), -1.0)
     assert np.allclose(closed(H), 0)
 

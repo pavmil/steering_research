@@ -59,6 +59,10 @@ class AffineMap:
         return int(self.U.shape[1])
 
     def n_params(self) -> int:
+        """Подгоняемые параметры. Метод, чья карта хранится с лишними частями (диагональ Linear-AcT —
+        плотной d×d, нулевые U/P у PSR, ReFT и CLAS через U·P), пишет своё число в info["n_params"]."""
+        if "n_params" in self.info:
+            return int(self.info["n_params"])
         g = 0 if self.gate_w is None else self.gate_w.size + 1
         return int(self.U.size + self.P.size + self.a0.size + g)
 
@@ -221,7 +225,7 @@ def fit_linear_act(src: np.ndarray, tgt: np.ndarray) -> AffineMap:
     beta = qb.mean(0) - w * qa.mean(0)
     d = A.shape[1]
     return AffineMap(np.diag(w - 1).astype(np.float32), np.eye(d, dtype=np.float32), beta.astype(np.float32),
-                     {"kind": "linear_act", "n_src": len(A), "n_tgt": len(B)})
+                     {"kind": "linear_act", "n_src": len(A), "n_tgt": len(B), "n_params": 2 * d})
 
 
 def fit_psr(H: np.ndarray, D: np.ndarray, steps: int = 1000, lr: float = 1e-2, seed: int = 0) -> AffineMap:
@@ -251,7 +255,7 @@ def fit_psr(H: np.ndarray, D: np.ndarray, steps: int = 1000, lr: float = 1e-2, s
     gw = wz / s                                          # Z·w + b = h·(w/s) + (b − (m/s)·w)
     gb = float(b.detach()) - float((m / s) @ wz)
     am = AffineMap(np.zeros((d, 1), np.float32), np.zeros((1, d), np.float32),
-                   z.detach().numpy().astype(np.float32), {"kind": "psr", "steps": steps, "lr": lr},
+                   z.detach().numpy().astype(np.float32), {"kind": "psr", "steps": steps, "lr": lr, "n_params": 2 * d + 1},
                    gw.astype(np.float32), gb)
     am.info["train_r2"] = float(1 - np.sum((Dn - am(Hn)) ** 2) / max(np.sum(Dn ** 2), 1e-12))
     am.info["gate_open"] = float(np.mean(Hn @ gw + gb > 0))
@@ -426,7 +430,7 @@ def train_clas(be: Any, examples: Sequence[tuple[list[int], list[int]]], layer: 
     cw = mod.c.detach().double().numpy()
     cb = float(mod.cb.detach())
     am = AffineMap(cw[:, None].astype(np.float32), dvec[None, :].astype(np.float32), (cb * dvec).astype(np.float32),
-                   {"rank": 1, "layer": layer, "lr": lr, "lr_bias": lr_bias, "epochs": epochs})
+                   {"rank": 1, "layer": layer, "lr": lr, "lr_bias": lr_bias, "epochs": epochs, "n_params": d + 1})
     info = {"train_seconds": round(time.perf_counter() - t0, 1),
             "epoch_losses": [round(x, 4) for x in losses], "n_trainable": d + 1, "n_examples": len(examples)}
     return am, info
@@ -468,7 +472,8 @@ def train_loreft(be: Any, examples: Sequence[tuple[list[int], list[int]]], layer
         W = mod.W.weight.detach().double().numpy()           # [r, d]
         b = mod.W.bias.detach().double().numpy()             # [r]
     am = AffineMap((W.T - R.T).astype(np.float32), R.astype(np.float32), (b @ R).astype(np.float32),
-                   {"rank": rank, "layer": layer, "lr": lr, "epochs": epochs})
+                   {"rank": rank, "layer": layer, "lr": lr, "epochs": epochs,
+                    "n_params": int(sum(p.numel() for p in mod.parameters()))})
     info = {"train_seconds": round(time.perf_counter() - t0, 1),
             "epoch_losses": [round(x, 4) for x in losses],
             "n_trainable": int(sum(p.numel() for p in mod.parameters())), "n_examples": len(examples)}

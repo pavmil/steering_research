@@ -4,11 +4,13 @@
 менять план по смыслу полученного результата инструмента — и выгоднее ли это, чем
 промпт, явное ведение состояния и дообучение.
 
-**Статус:** постановка зафиксирована, инфраструктура готова: все методы сравнения
-(промпт, пересказ, явное состояние, steering, steering с гейтом, адаптация TACT, LoRA) и
-многошаговые эпизоды. Первые результаты на Qwen3-1.7B (постановка v3, только val, test не
-открыт): разрыв «различает, но не действует» есть; CAA-steering закрывает его на +3 п.п.,
-LoRA на тех же данных — на +33 п.п. История и результаты — в [docs/JOURNAL.md](docs/JOURNAL.md).
+**Статус (2026-11-17):** test не открыт, всё — разведка на val и свежих наборах переноса (Qwen3-1.7B,
+постановка v3). Разрыв «различает, но не действует» есть. Аффинная поправка в точке вызова без градиента
+(`linmap_mix`, `linmap_prompt`) даёт на переносе 0.81 / 0.765 (знакомые / новые типы требований) при базе
+0.60 / 0.44 и LoRA 0.87 / 0.835. Контроли показывают, что работает зависимость от состояния и связь с
+конкретным примером. Сравнение с методами из литературы (LoReFT, Linear-AcT, PSR, CLAS) пока сделано на
+упрощённых версиях и переделывается на реализации авторов. Находки — [results/FINDINGS.md](results/FINDINGS.md),
+вся история — [docs/JOURNAL.md](docs/JOURNAL.md).
 
 ## Ядро проекта в одном абзаце
 
@@ -37,27 +39,31 @@ jupyter lab notebooks/
 | Файл | Что внутри |
 |---|---|
 | [docs/JOURNAL.md](docs/JOURNAL.md) | **Журнал**: вся история — прогоны, решения, заметки |
+| [results/FINDINGS.md](results/FINDINGS.md) | **Находки** F1…: что нашли, почему, на каких цифрах, где проверялось |
 | [docs/PIPELINE.md](docs/PIPELINE.md) | Как устроен пайплайн экспериментов, гарантии протокола, расширение |
 | [docs/HYPOTHESES.md](docs/HYPOTHESES.md) | Зафиксированные гипотезы H1–H4 и критерии опровержения |
 | [docs/METRICS.md](docs/METRICS.md) | Зафиксированные метрики с источниками |
 | [docs/EXPERIMENT_PLAN.md](docs/EXPERIMENT_PLAN.md) | Матрица методы × контексты, поэтапный план |
-| [docs/RELATED_WORK.md](docs/RELATED_WORK.md) | Литература, проверка свободы ниши |
+| [docs/RELATED_WORK.md](docs/RELATED_WORK.md) | Литература, проверка свободы ниши, методы для сравнения |
+| [docs/drafts/](docs/drafts/) | Черновики протоколов на согласование (не действуют до записи в METRICS / HYPOTHESES) |
 | [CONTEXT.md](CONTEXT.md) | Контекст проекта, что отвергли и почему |
 | [AGENTS.md](AGENTS.md) | Правила работы в репозитории для AI-агентов |
 
 ## Структура
 
 ```
-notebooks/                     эксперименты: 00_TEMPLATE + 01–04
+notebooks/                     эксперименты: 00_TEMPLATE + 01–15 (список — docs/PIPELINE.md)
 configs/                       YAML-конфиги для запуска без ноутбука (stf-run --config)
-docs/                          гипотезы, метрики, план, литература, PIPELINE, JOURNAL
+docs/                          гипотезы, метрики, план, литература, PIPELINE, JOURNAL, drafts/
 src/steering_tool_feedback/    код (устанавливаемый пакет)
   config.py                    конфиг эксперимента
-  pipeline.py                  стадии data → … → test, протокол, сводки
+  pipeline.py                  стадии data → … → test, протокол, контроли, цена, сводки
   backends/                    HF (CPU / MPS / CUDA) и mock
   methods.py                   baseline, strong_prompt, restate, explicit_state, steering,
                                steering_gated, tact, lora, sham-контроли
-  gates.py  journal.py         вердикты H1–H4; журнал
+  interventions.py             поправки в точке вызова: linmap*, контроли, методы для сравнения
+  crossslice.py                H4′: условный срез против глобального
+  gates.py  journal.py         вердикты H1–H4′; журнал
   simulator.py  windows.py     парные миры; окна позиций
   episodes.py                  многошаговая среда от точки решения пары, verifier
   finetune.py                  LoRA/SFT на тех же данных (H4)
@@ -65,7 +71,7 @@ src/steering_tool_feedback/    код (устанавливаемый пакет
   metrics.py  actions.py       метрики; формат вызова и разбор действия
   store.py  viz.py             файлы и кэш; графики
 tests/                         pytest (в т.ч. исполнение ноутбуков)
-results/                       локально; в git — только index, test_lock, frozen, protocol
+results/                       локально; в git — только index, test_lock, frozen, protocol, FINDINGS.md
 skills/                        внешние скиллы (см. AGENTS.md про доверие)
 ```
 

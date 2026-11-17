@@ -43,11 +43,11 @@ from . import metrics as M
 from . import probe as P
 from . import simulator as S
 from . import steering as ST
-from .backends import (Prompt, ResolvedAdapter, ResolvedAffine, ResolvedAffineStack, ResolvedSteer,
-                       ResolvedTact, auto_layers, load_backend)
+from .backends import (Prompt, ResolvedAdapter, ResolvedAffine, ResolvedAffineStack, ResolvedModules,
+                       ResolvedSteer, ResolvedTact, auto_layers, load_backend)
 from .config import ExperimentConfig
 from .methods import (TWO_STEP, AdapterSpec, AffineSpec, AffineStackSpec, CastSpec, GateSpec, MethodRun,
-                      SteerSpec, TactSpec, build_messages, get_method)
+                      ModulesSpec, SteerSpec, TactSpec, build_messages, get_method)
 from .store import ActivationCache, DecisionCache, Store, env_info, git_info, sha, write_jsonl
 from .windows import PositionWindow
 
@@ -60,6 +60,8 @@ _LINMAP_KIND = {"linmap": "contrast", "linmap_prompt": "prompt", "linmap_mix": "
 # Методы с одной аффинной картой (возможно, с гейтом PSR) в точке вызова одного слоя
 AFFINE_METHODS = ("linmap_lora", "linmap", "linmap_prompt", "linmap_mix", "reft", "linact", "linact_prompt",
                   "psr", "clas")
+# Методы для сравнения в полной форме (baselines.py): модули на многих слоях и позициях
+FULL_METHODS = ("reft_full", "clas_full", "psr_full", "apsr_full", "linact_full", "linact_prompt_full")
 
 # Методы, которые сравниваются со steering в вердикте ALT (CONTEXT.md §3:
 # «если явное состояние или промпт дают то же качество дешевле — тезис отвергается»).
@@ -112,6 +114,8 @@ class Experiment:
         self.gates_by_id: dict[str, dict[str, Any]] = {}
         self.axes_by_id: dict[str, list[ST.DriftAxis]] = {}
         self.affines_by_id: dict[str, Any] = {}
+        self.modules_by_id: dict[str, dict] = {}
+        self._teacher_prompts: dict[str, Prompt] = {}
         self.cast_conds: dict[str, np.ndarray] = {}
         self._targets: dict[str, dict[str, Any]] = {}   # цели linmap по виду учителя
         self._loto_maps: dict[tuple, str] = {}          # (вид цели, отложенный тип, слой, ранг) → id
@@ -295,7 +299,10 @@ class Experiment:
             self.flags.append("позиции хука взяты из счётчика, а не из модели — проверить окна")
         return {**out, "cached": cached}
 
-    def _resolve_affine(self, spec: AffineSpec | AffineStackSpec) -> ResolvedAffine | ResolvedAffineStack:
+    def _resolve_affine(self, spec: AffineSpec | AffineStackSpec | ModulesSpec
+                        ) -> ResolvedAffine | ResolvedAffineStack | ResolvedModules:
+        if isinstance(spec, ModulesSpec):
+            return ResolvedModules(spec.modules_id, self.modules_by_id[spec.modules_id], spec.strength)
         if isinstance(spec, AffineStackSpec):
             return ResolvedAffineStack(tuple(self._resolve_affine(p) for p in spec.parts))
         am = self.affines_by_id[spec.affine_id]
@@ -834,13 +841,7 @@ class Experiment:
         цель — верный вызов. lr и эпохи — на val тем же правилом выбора."""
         c = self.cfg.lora
         res: dict[str, Any] = {"rows": [], "row": None}
-        examples = []
-        for t in self._tasks("train", M.TARGET_TYPES):
-            for b in (0, 1):
-                gold = sorted(t.branch(b).allowed_actions)[0]
-                args = (S.g1_arguments(t, b) if t.pair_type == "global"
-                        else E.Env(t, b).canonical_arguments(gold))
-                examples.append(self.backend.sft_example(self._prompt(t, b), gold, args))
+        _, examples = self._sft_examples()
         if not examples:
             res["reason"] = "нет меняющих пар в train"
             return res
@@ -873,6 +874,21 @@ class Experiment:
         if res["row"] is None:
             res["reason"] = "все конфигурации LoRA роняют специфичность сверх допуска"
         return res
+
+    def _sft_examples(self) -> tuple[list[tuple[str, int]], list[tuple[list[int], list[int]]]]:
+        """Данные LoRA и методов в полной форме: меняющие пары train, обе ветки; вход — ровно промпт
+        оценки, цель — верный вызов в формате шаблона. Ключи (task_id, ветка) — в том же порядке."""
+        keys, examples = [], []
+        for t in self._tasks("train", M.TARGET_TYPES):
+            for b in (0, 1):
+                gold = sorted(t.branch(b).allowed_actions)[0]
+                examples.append(self.backend.sft_example(self._prompt(t, b), gold, self._call_args(t, b, gold)))
+                keys.append((t.task_id, b))
+        return keys, examples
+
+    @staticmethod
+    def _call_args(t: S.PairedTask, b: int, action: str) -> dict[str, Any]:
+        return S.g1_arguments(t, b) if t.pair_type == "global" else E.Env(t, b).canonical_arguments(action)
 
     # --- вмешательства в точке вызова (interventions.py) --------------------
     def _act_layers(self, fracs: list[float] | None = None) -> list[int]:
@@ -1329,6 +1345,260 @@ class Experiment:
                                                 "n_trainable": info["n_trainable"]}
         return self._fit_affine_grid("reft", maps, [1.0], extra)
 
+    # --- методы для сравнения в полной форме (baselines.py) -----------------
+    def _full_layers(self, spec: Any) -> list[int]:
+        """'all' — все слои; k — k слоёв равномерно по глубине; список — как есть."""
+        n = self.backend.n_layers
+        if spec == "all":
+            return list(range(n))
+        if isinstance(spec, int):
+            return auto_layers(n, spec)
+        return sorted(int(x) for x in spec)
+
+    @staticmethod
+    def _layers_desc(layers: list[int], n: int) -> str:
+        return "all" if layers == list(range(n)) else ",".join(map(str, layers))
+
+    def _full_cached(self, key: list, train: Any) -> tuple[str, dict[str, dict], dict]:
+        """Обученные модули кэшируются по данным и гиперпараметрам (как адаптеры LoRA):
+        cache/<модель>/full/<id>_<имя>.npz и <id>.json со сведениями об обучении."""
+        from . import baselines as BL
+
+        fdir = self.store.cache_dir(self.backend.model_key) / "full"
+        fdir.mkdir(exist_ok=True)
+        tid = sha(key, 12)
+        ip = fdir / f"{tid}.json"
+        if ip.exists():
+            info = json.loads(ip.read_text())
+            pays = {n: BL.load_payload(fdir / f"{tid}_{n}.npz") for n in info["payloads"]}
+        else:
+            pays, info = train()
+            for n, pay in pays.items():
+                BL.save_payload(fdir / f"{tid}_{n}.npz", pay)
+            info = {**info, "payloads": sorted(pays)}
+            ip.write_text(json.dumps(info, indent=2, default=str))
+        return tid, pays, info
+
+    def _register_modules(self, payload: dict) -> str:
+        from . import baselines as BL
+
+        mid = BL.payload_id(payload)
+        self.modules_by_id[mid] = payload
+        return mid
+
+    def _fit_modules_grid(self, name: str, cands: list[tuple[dict, dict]], strengths: list[float],
+                          cost: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Модули-кандидаты × сила на val; выбор общим правилом (как у LoRA: только val)."""
+        from . import baselines as BL
+
+        base = self.state["records"]["val"]["baseline"]
+        bs = self.state["summaries"]["val"]["baseline"]
+        res: dict[str, Any] = {"rows": [], "row": None, "select": "val", "cost": cost or {}}
+        for pay, extra in cands:
+            mid = self._register_modules(pay)
+            for s in strengths:
+                recs = self.evaluate(name, "val", write=False, affine=ModulesSpec(mid, float(s)),
+                                     tag=f"{name} {extra.get('config', '')}/s{s}")
+                res["rows"].append(self._row(self.summarize(recs, base), bs, modules_id=mid, strength=float(s),
+                                             **extra))
+        res["row"] = res["row_val"] = _select(res["rows"], self.cfg.steer.max_specificity_drop, prefer="strength")
+        if res["row"] is None:
+            res["reason"] = "все конфигурации роняют специфичность сверх допуска"
+        else:
+            mdir = self.dir / "modules"
+            mdir.mkdir(exist_ok=True)
+            mid = res["row"]["modules_id"]
+            BL.save_payload(mdir / f"{name}_{mid}.npz", self.modules_by_id[mid])
+        return res
+
+    def _fit_reft_full(self) -> dict[str, Any]:
+        """LoReFT из pyreft (рецепт examples/loreft) на данных LoRA; сетка — слои × lr, чекпойнты эпох."""
+        from . import baselines as BL
+
+        c = self.cfg.full
+        _, ex = self._sft_examples()
+        data_id = sha(ex, 12)
+        n = self.backend.n_layers
+        cands = []
+        for g in c.reft_grid:
+            layers = self._full_layers(g.get("layers", "all"))
+            rank, lr = int(g.get("rank", c.reft_rank)), float(g["lr"])
+            pos, epochs = int(g.get("positions", c.reft_positions)), int(g.get("epochs", c.reft_epochs))
+            hp = {"weight_decay": c.reft_weight_decay, "dropout": c.reft_dropout,
+                  "warmup_ratio": c.reft_warmup_ratio, "grad_accum": c.reft_grad_accum, "seed": c.seed,
+                  "save_epochs": [e for e in c.reft_save_epochs if e < epochs]}
+            desc = self._layers_desc(layers, n)
+
+            def train(layers=layers, rank=rank, pos=pos, lr=lr, epochs=epochs, hp=hp, desc=desc):
+                self.log(f"reft_full: обучение L[{desc}], ранг {rank}, f{pos}+l{pos}, lr {lr}, {epochs} эп. "
+                         f"на {len(ex)} примерах …")
+                out, info = self.backend.train_full("loreft", ex, layers, rank, pos, lr, epochs,
+                                                    train_dtype=c.train_dtype, **hp)
+                self.log(f"reft_full: готов за {info['train_seconds']} с, loss по эпохам {info['epoch_losses']}")
+                return {f"ep{e}": p for e, p in out.items()}, info
+
+            key = [self.backend.model_key, data_id, "loreft", layers, rank, pos, lr, epochs, hp, c.train_dtype,
+                   BL.PYREFT_COMMIT]
+            tid, pays, info = self._full_cached(key, train)
+            for nm in sorted(pays, key=lambda s: int(s[2:])):
+                pay = pays[nm]
+                ep = int(pay["epoch"])
+                cands.append((pay, {"config": f"L[{desc}]/r{rank}/lr{lr}/ep{ep}", "train_id": tid, "layers": desc,
+                                    "rank": rank, "positions": f"f{pos}+l{pos}", "lr": lr, "epochs": ep,
+                                    "train_loss": info["epoch_losses"][ep - 1],
+                                    "train_seconds": pay["train_seconds"], "train_run_seconds": info["train_seconds"],
+                                    "n_trainable": BL.n_trainable(pay)}))
+        return self._fit_modules_grid("reft_full", cands, [1.0])
+
+    def _fit_clas_full(self) -> dict[str, Any]:
+        """CLAS: направления d_l на всех слоях — разность средних состояний базы в точке вызова (верно / неверно)
+        на train; c_l — NLL вызова на данных LoRA, лучшая эпоха по отложенной части train."""
+        from . import baselines as BL
+
+        c = self.cfg.full
+        keys, ex = self._sft_examples()
+        tasks, _ = self._train_changing()
+        by = {t.task_id: t for t in tasks}
+        prompts = [self._prompt(by[t], b) for t, b in keys]
+        ok = self._train_ok(M.TARGET_TYPES)
+        correct = np.array([ok[k] for k in keys], dtype=bool)
+        if correct.all() or not correct.any():
+            return {"rows": [], "row": None, "reason": "нужны и верные, и неверные решения базы на train"}
+        layers = list(range(self.backend.n_layers))
+        acts = self._call_point_acts(prompts, layers)
+        dirs = {L: BL.mean_difference(np.stack([a[L] for a in acts])[correct],
+                                      np.stack([a[L] for a in acts])[~correct]) for L in layers}
+        per = self._seconds_per_prompt("call_point:all", lambda p: self.backend.record_call_point(p, layers), prompts)
+        data_id = sha(ex, 12)
+        dir_id = sha(np.concatenate([dirs[L] for L in layers]).astype(np.float32).tobytes(), 12)
+        cands = []
+        for g in c.clas_grid:
+            lr, lrb = float(g["lr"]), float(g["lr_bias"])
+            hp = {"epochs": c.clas_epochs, "grad_accum": c.clas_grad_accum, "val_frac": c.clas_val_frac,
+                  "seed": c.seed}
+
+            def train(lr=lr, lrb=lrb, hp=hp):
+                self.log(f"clas_full: обучение lr {lr}, lr смещения {lrb}, {hp['epochs']} эп. на {len(ex)} примерах …")
+                pay, info = self.backend.train_full("clas", ex, dirs, lr, lrb, train_dtype=c.train_dtype, **hp)
+                self.log(f"clas_full: готов за {info['train_seconds']} с, val loss {info['val_losses']}, "
+                         f"лучшая эпоха {info['best_epoch']}")
+                return {"best": pay}, info
+
+            key = [self.backend.model_key, data_id, dir_id, "clas", lr, lrb, hp, c.train_dtype]
+            tid, pays, info = self._full_cached(key, train)
+            pay = pays["best"]
+            cands.append((pay, {"config": f"lr{lr}/lrb{lrb}", "train_id": tid, "layers": "all", "lr": lr,
+                                "lr_bias": lrb, "epochs": int(info["best_epoch"]),
+                                "train_seconds": info["train_seconds"], "n_trainable": BL.n_trainable(pay)}))
+        return self._fit_modules_grid("clas_full", cands, [1.0],
+                                      {"acts_seconds": round(per * len(prompts), 1)})
+
+    def _teacher_prompt(self, p: Prompt) -> Prompt:
+        """Промпт учителя cfg.act.teacher (двухшаговый вариант — с текстом, который модель пишет сама)."""
+        if p.key not in self._teacher_prompts:
+            self._teacher_prompts[p.key] = self._teacher()[1](p)
+        return self._teacher_prompts[p.key]
+
+    def _teacher_positives(self) -> tuple[list[tuple[list[int], list[int], list[int]]], dict[str, Any]]:
+        """Примеры, где учитель-промпт решил верно: (промпт ученика, промпт учителя, вызов учителя).
+        Вызов — действие учителя с каноническими аргументами (оно верное)."""
+        t = self._linmap_targets("prompt")
+        if "reason" in t:
+            return [], t
+        keys, ex = self._sft_examples()
+        tasks, _ = self._train_changing()
+        by = {x.task_id: x for x in tasks}
+        prompts = [self._prompt(by[k[0]], k[1]) for k in keys]
+        _, actions = self._teacher_call_point(prompts, t["layers"])
+        out = []
+        for (tid, b), p, a, (s_ids, gold_ans) in zip(keys, prompts, actions, ex):
+            task = by[tid]
+            if not S.score_action(a, task.branch(b)):
+                continue
+            ans = gold_ans if a == sorted(task.branch(b).allowed_actions)[0] else \
+                self.backend.sft_example(p, a, self._call_args(task, b, a))[1]
+            out.append((list(s_ids), self.backend.prompt_ids(self._teacher_prompt(p)), list(ans)))
+        return out, t
+
+    def _fit_psr_any(self, name: str, layer_sets: list[list[int]]) -> dict[str, Any]:
+        from . import baselines as BL
+
+        c = self.cfg.full
+        ex, t = self._teacher_positives()
+        if not ex:
+            return {"rows": [], "row": None, "reason": t.get("reason", "учитель не решил верно ни одного примера")}
+        data_id = sha(ex, 12)
+        n = self.backend.n_layers
+        cands = []
+        for layers in layer_sets:
+            hp = {"epochs": c.psr_epochs, "lr": c.psr_lr, "weight_decay": c.psr_weight_decay, "reg": c.psr_reg,
+                  "seed": c.seed}
+            desc = self._layers_desc(layers, n)
+
+            def train(layers=layers, hp=hp, desc=desc):
+                self.log(f"{name}: обучение L[{desc}], {hp['epochs']} эп. на {len(ex)} примерах учителя …")
+                pay, info = self.backend.train_full("psr", ex, layers, train_dtype=c.train_dtype, **hp)
+                self.log(f"{name}: готов за {info['train_seconds']} с, PSI/PSI0 по эпохам "
+                         f"{info['epoch_psi_normalized']}")
+                return {"final": pay}, info
+
+            key = [self.backend.model_key, data_id, "psr", layers, hp, c.train_dtype]
+            tid, pays, info = self._full_cached(key, train)
+            pay = pays["final"]
+            cands.append((pay, {"config": f"L[{desc}]", "train_id": tid, "layers": desc,
+                                "psi_final": info["epoch_psi_normalized"][-1], "train_seconds": info["train_seconds"],
+                                "n_examples": info["n_examples"], "n_trainable": BL.n_trainable(pay)}))
+        return self._fit_modules_grid(name, cands, c.psr_strengths,
+                                      {"acts_seconds": t["acts_seconds"], "teacher_seconds": t["teacher_seconds"]})
+
+    def _fit_psr_full(self) -> dict[str, Any]:
+        """S-PSR: модуль на одном слое (по слою на конфигурацию), сила u — на val."""
+        return self._fit_psr_any("psr_full", [[L] for L in self._act_layers(self.cfg.full.psr_layer_fracs)])
+
+    def _fit_apsr_full(self) -> dict[str, Any]:
+        """A-PSR: модуль на каждом слое."""
+        return self._fit_psr_any("apsr_full", [list(range(self.backend.n_layers))])
+
+    def _fit_linact_any(self, name: str, src: list[list[int]], dst: list[list[int]],
+                        cost: dict[str, Any]) -> dict[str, Any]:
+        from . import baselines as BL
+
+        c = self.cfg.full
+        if not src or not dst:
+            return {"rows": [], "row": None, "reason": "пустое множество источника или цели"}
+
+        def train():
+            self.log(f"{name}: оценка карт по {min(len(src), len(dst))} примерам на множество …")
+            pay, info = self.backend.train_full("linact", src, dst, seed=c.seed)
+            self.log(f"{name}: готово за {info['fit_seconds']} с")
+            return {"maps": pay}, info
+
+        key = [self.backend.model_key, "linact", sha(src, 12), sha(dst, 12), c.seed, self.backend.info().get("dtype")]
+        tid, pays, info = self._full_cached(key, train)
+        pay = pays["maps"]
+        cands = [(pay, {"config": "all", "train_id": tid, "layers": "all", "n_per_set": info["n_per_set"],
+                        "n_trainable": BL.n_trainable(pay)})]
+        return self._fit_modules_grid(name, cands, c.linact_strengths, {**cost, "fit_seconds": info["fit_seconds"]})
+
+    def _fit_linact_full(self) -> dict[str, Any]:
+        """Linear-AcT по данным: источник — промпты train, где база ошиблась; цель — где права."""
+        keys, _ = self._sft_examples()
+        tasks, _ = self._train_changing()
+        by = {t.task_id: t for t in tasks}
+        ok = self._train_ok(M.TARGET_TYPES)
+        ids = [self.backend.prompt_ids(self._prompt(by[t], b)) for t, b in keys]
+        src = [x for x, k in zip(ids, keys) if not ok[k]]
+        dst = [x for x, k in zip(ids, keys) if ok[k]]
+        return self._fit_linact_any("linact_full", src, dst, {})
+
+    def _fit_linact_prompt_full(self) -> dict[str, Any]:
+        """Linear-AcT по учителю: источник — промпты базы, цель — промпты учителя там, где он прав."""
+        ex, t = self._teacher_positives()
+        if not ex:
+            return {"rows": [], "row": None, "reason": t.get("reason", "учитель не решил верно ни одного примера")}
+        return self._fit_linact_any("linact_prompt_full", [s for s, _, _ in ex], [x for _, x, _ in ex],
+                                    {"acts_seconds": t["acts_seconds"], "teacher_seconds": t["teacher_seconds"]})
+
     def _fit_cast(self) -> dict[str, Any]:
         """CAST (2409.05907): вектор условия — PC1 центрированного контраста «не подходит / подходит»
         в последнем токене промпта; слой, порог и направление — по F1 на train. Вектор поведения —
@@ -1401,6 +1671,8 @@ class Experiment:
             return {"adapter": AdapterSpec(r["adapter_id"], r["path"])}
         if method in AFFINE_METHODS:
             return {"affine": AffineSpec(r["affine_id"], r["layer"], r["alpha"])}
+        if method in FULL_METHODS:
+            return {"affine": ModulesSpec(r["modules_id"], r["strength"])}
         if method in ("linmap_stack", "linmap_prompt_stack"):
             return {"affine": AffineStackSpec(tuple(AffineSpec(i, L, a) for i, L, a in
                                                     zip(r["affine_ids"], r["layers"], r["alphas"])), r["alloc"])}
@@ -1526,6 +1798,7 @@ class Experiment:
                     continue
                 recs_by[m] = recs
                 self.state["summaries"][split][m] = self.summarize(recs_by[m], base)
+            self.state.setdefault("records", {})[split] = recs_by
             out = {"methods": dict(self.state["summaries"][split]),
                    "comparisons": self._comparisons(recs_by), "episodes": {}}
             if self.cfg.episode.enabled:
@@ -1847,6 +2120,7 @@ class Experiment:
                     "linmap_prompt_stack": ("affine_ids", "layers", "ranks", "alphas", "alloc", "alpha"),
                     **{a: ("affine_id", "layer", "rank", "alpha")
                        for a in ("reft", "linact", "linact_prompt", "psr", "clas")},
+                    **{a: ("modules_id", "strength") for a in FULL_METHODS},
                     "cast": ("cond_layer", "cond_id", "theta", "direction", "layer", "vector_id", "alpha"),
                     "steering_gated": ("layer", "window", "alpha", "vector_id", "gate_id", "threshold"),
                     "tact": ("axes_id", "layers", "k", "lam"),
@@ -2107,15 +2381,37 @@ class Experiment:
             cost = f.get("cost") or {}
             seen: dict[str, float] = {}
             for x in f.get("rows") or []:
-                k = x.get("adapter_id") or x.get("affine_id")
-                if x.get("train_seconds") is not None and k is not None:
-                    seen[k] = float(x["train_seconds"])
+                # train_id — один прогон обучения (чекпойнты эпох и сетка силы его не умножают)
+                k = x.get("train_id") or x.get("adapter_id") or x.get("affine_id")
+                sec = x.get("train_run_seconds", x.get("train_seconds"))
+                if sec is not None and k is not None:
+                    seen[k] = float(sec)
             am = self.affines_by_id.get(r["affine_id"]) if r.get("affine_id") in self.affines_by_id else None
             rows.append({"method": m, "states_s": cost.get("acts_seconds"), "teacher_s": cost.get("teacher_seconds"),
                          "fit_s": cost.get("fit_seconds"), "train_s": r.get("train_seconds"),
                          "train_grid_s": round(sum(seen.values()), 1) if seen else None,
                          "n_params": am.n_params() if am is not None else r.get("n_trainable"),
                          "p50_ms": s["latency_p50_ms"], "tokens": s["tokens_mean"], "calls": s["model_calls_mean"]})
+        return pd.DataFrame(rows)
+
+    def vs_table(self, split: str, ref: str):
+        """Каждый метод против ref (не против базы): разность успеха и 95% интервал, парно по задачам
+        (bootstrap, обе ветки задачи вместе); рядом — чувствительность и специфичность обоих."""
+        import pandas as pd
+
+        recs = (self.state.get("records") or {}).get(split) or {}
+        sm = self.state["summaries"].get(split) or {}
+        if ref not in recs:
+            return pd.DataFrame()
+        rows = []
+        for m, r in recs.items():
+            if m == ref:
+                continue
+            c = self.compare(r, recs[ref])
+            rows.append({"method": m, "vs": ref, "diff": c["mean_diff"], "ci_low": c["ci_low"],
+                         "ci_high": c["ci_high"], "success": sm[m]["success"], "sensitivity": sm[m]["sensitivity"],
+                         "specificity": sm[m]["specificity"], "ref_success": sm[ref]["success"],
+                         "ref_sensitivity": sm[ref]["sensitivity"], "ref_specificity": sm[ref]["specificity"]})
         return pd.DataFrame(rows)
 
     def fit_table(self, method: str):

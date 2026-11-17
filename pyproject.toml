@@ -28,6 +28,10 @@ finetune = [
     "peft>=0.10",
     "trl>=0.9",
 ]
+# Методы для сравнения в полной форме (baselines.py, LoReFT через pyreft) — НЕ группой extras: pyreft
+# требует transformers==4.45.1 и сломал бы окружение. Ставить без зависимостей (docs/PIPELINE.md):
+#   uv pip install --no-deps pyvene==0.1.8 \
+#     "pyreft @ git+https://github.com/stanfordnlp/pyreft@dafd0995a366d7b47160a337dcc388eda7431821"
 # Ноутбуки: jupyter lab / VS Code. nbclient — чтобы тесты могли прогнать ноутбуки.
 notebooks = [
     "jupyterlab>=4",

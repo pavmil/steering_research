@@ -46,7 +46,7 @@ from ..simulator import ACTIONS, tool_call_message  # noqa: E402
 from ..store import sha  # noqa: E402
 from ..windows import prepare_prompt  # noqa: E402
 from .base import (Decision, Prompt, ResolvedAdapter, ResolvedAffine, ResolvedAffineStack,  # noqa: E402
-                   ResolvedSteer, ResolvedTact)
+                   ResolvedModules, ResolvedSteer, ResolvedTact)
 
 
 def pick_device(pref: str = "auto") -> str:
@@ -94,6 +94,7 @@ class HFBackend:
         self._sys_cache: dict[tuple, Any] = {}
         self._adapters: set[str] = set()
         self._adapter_on: str | None = None
+        self._module_fns: dict[tuple, list] = {}
         if self.tok.pad_token_id is None:
             self.tok.pad_token = self.tok.eos_token
 
@@ -168,6 +169,10 @@ class HFBackend:
             return nullcontext(None)
         if isinstance(steer, ResolvedTact):
             return ST.drift_clamp(self.model, steer.axes, steer.window, steer.k, steer.lam)
+        if isinstance(steer, ResolvedModules):
+            from .. import baselines as BL
+
+            return BL.module_hooks(self.model, self._fns(steer), steer.positions)
         if isinstance(steer, ResolvedAffine):
             return ST.affine(self.model, steer.layer, steer.window, steer.U, steer.P, steer.a0, steer.alpha,
                              steer.gate_w, steer.gate_b)
@@ -257,6 +262,8 @@ class HFBackend:
         """
         import torch
 
+        if isinstance(steer, ResolvedModules):
+            return self._score_modules(prompt_ids, steer, prefix)
         cands = self._candidates()
         ids = prompt_ids + self._prefix_ids()
         scores: dict[str, float] = {}
@@ -343,9 +350,62 @@ class HFBackend:
                                         prefix=prefix)
         return parse_arguments(self.tok.decode(head, skip_special_tokens=False) + text), n_new
 
+    def _fns(self, steer: ResolvedModules) -> list:
+        """Модули метода в полной форме на устройстве модели (собираются один раз на id и силу)."""
+        from .. import baselines as BL
+
+        k = (steer.modules_id, round(float(steer.strength), 6))
+        if k not in self._module_fns:
+            pl = steer.payload
+            if len(self._module_fns) >= 16:
+                self._module_fns.pop(next(iter(self._module_fns)))
+            self._module_fns[k] = [(int(p["layer"]), pl["site"],
+                                    BL.make_fn(pl["kind"], p["arrays"], steer.strength, self.device))
+                                   for p in pl["parts"]]
+        return self._module_fns[k]
+
+    def _score_modules(self, prompt_ids: list[int], steer: ResolvedModules,
+                       prefix: tuple[int, Any]) -> tuple[dict[str, float], Any]:
+        """Скоринг с методом в полной форме: модули действуют и на prefill, и на токенах ответа (правила
+        'answer', 'all'), поэтому продолжения кандидатов идут по одному (батч 1) под теми же хуками.
+        Проверка: на каждом слое изменено ровно столько позиций, сколько покрывает правило."""
+        import torch
+
+        cands = self._candidates()
+        ids = prompt_ids + self._prefix_ids()
+        n0 = prefix[0] if prefix[1] is not None else 0
+        expected = steer.positions.count(n0, len(ids))
+        scores: dict[str, float] = {}
+        with torch.no_grad(), self._steer_ctx(steer) as group:
+            out = self._forward_from(ids, prefix, use_cache=True, logits_to_keep=1)
+            last = torch.log_softmax(out.logits[0, -1].float(), -1)
+            cache = out.past_key_values
+            for a, c in cands.items():
+                lp = float(last[c[0]])
+                if len(c) > 1:
+                    o2 = self.model(input_ids=self._tensor(c[:-1]), past_key_values=copy.deepcopy(cache),
+                                    use_cache=True)
+                    step = torch.log_softmax(o2.logits[0].float(), -1)
+                    lp += float(sum(step[i, c[i + 1]] for i in range(len(c) - 1)))
+                    expected += steer.positions.count(len(ids), len(ids) + len(c) - 1)
+                scores[a] = lp
+        if group.n_applied != expected:
+            raise RuntimeError(f"модули изменили {group.n_applied} позиций на слой, ожидалось {expected}: "
+                               "позиции и вход модели разошлись")
+        return scores, group
+
     def _bind(self, steer, ids: list[int], mode: str):
         """Аффинное вмешательство без окна — в точку вызова: последний токен промпта + префикса
-        вызова (scored) или последний токен промпта (generate: префикс пишет сама модель)."""
+        вызова (scored) или последний токен промпта (generate: префикс пишет сама модель).
+        Метод в полной форме — позиции по правилу от длины промпта (только scored)."""
+        if isinstance(steer, ResolvedModules) and steer.positions is None:
+            import dataclasses
+
+            from .. import baselines as BL
+
+            if mode != "scored":
+                raise NotImplementedError("методы в полной форме оцениваются только в режиме scored")
+            return dataclasses.replace(steer, positions=BL.positions_for(steer.payload["rule"], len(ids)))
         if isinstance(steer, (ResolvedAffine, ResolvedAffineStack)) and steer.window is None:
             import dataclasses
 
@@ -369,6 +429,8 @@ class HFBackend:
 
     def decide(self, prompt, mode, steer, temperature, trial, adapter=None, with_args=False,
                arg_tokens=40) -> Decision:
+        if with_args and isinstance(steer, ResolvedModules):
+            raise NotImplementedError("методы в полной форме: аргументы вызова (эпизоды) не поддержаны")
         t0 = time.perf_counter()
         ids = prompt.prepared.input_ids
         steer = self._bind(steer, ids, mode)
@@ -486,7 +548,47 @@ class HFBackend:
 
         return train_clas(self, examples, layer, direction, lr, lr_bias, epochs, seed)
 
+    def prompt_ids(self, prompt: Prompt) -> list[int]:
+        """Токены промпта ровно в том виде, в каком их видит модель при оценке."""
+        return list(prompt.prepared.input_ids)
+
+    def train_full(self, kind: str, *args: Any, train_dtype: str = "float32", **kw: Any) -> tuple[Any, dict]:
+        """Методы для сравнения в полной форме (baselines.py). Градиентные (loreft, clas, psr) учатся на
+        копии модели в train_dtype — как LoRA (lora.train_dtype); база оценки не меняется. Linear-AcT
+        оценивается на самой модели оценки: только прямые проходы, и диапазоны q_0_100 — в её dtype."""
+        import torch
+
+        from .. import baselines as BL
+        from ..finetune import clean_copy
+
+        if kind == "linact":
+            return BL.fit_linact_full(self, *args, **kw)
+        fn = {"loreft": BL.train_loreft_pyreft, "clas": BL.train_clas_full, "psr": BL.train_psr_full}[kind]
+        dtype = {"float32": torch.float32, "float16": torch.float16, "bfloat16": torch.bfloat16}[train_dtype]
+        tb = _TrainModel(clean_copy(self.model).to(dtype=dtype), self)
+        try:
+            return fn(tb, *args, **kw)
+        finally:
+            del tb
+            if self.device == "mps":
+                torch.mps.empty_cache()
+            elif self.device == "cuda":
+                torch.cuda.empty_cache()
+
     def train_adapter(self, examples, lora_cfg, lr, epochs, out_dir) -> dict[str, Any]:
         from ..finetune import train_lora
 
         return train_lora(self.model, self.device, examples, lora_cfg, lr, epochs, out_dir)
+
+
+class _TrainModel:
+    """Копия модели для обучения метода для сравнения: тот же интерфейс, что нужен baselines.py."""
+
+    def __init__(self, model: Any, be: HFBackend):
+        self.model, self.device = model, be.device
+        self.hidden_size, self.n_layers = be.hidden_size, be.n_layers
+
+    def _tensor(self, ids: list[int]):
+        import torch
+
+        return torch.tensor([list(ids)], dtype=torch.long, device=self.device)

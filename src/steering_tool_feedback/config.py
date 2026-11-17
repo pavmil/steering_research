@@ -179,6 +179,42 @@ class ActCfg:
 
 
 @dataclass
+class FullCfg:
+    # Методы для сравнения в полной форме (baselines.py; решение Павла 2026-11-17 — по коду и рецептам
+    # авторов, а не упрощённые версии в одной позиции). Данные — те же, что у LoRA; градиентные методы
+    # учатся на копии модели в train_dtype (как LoRA); выбор — на val тем же правилом.
+    train_dtype: str = "float32"
+    seed: int = 0
+    # LoReFT (pyreft, examples/loreft): слои "all" | k (равномерно по глубине) | список; позиции f{p}+l{p}
+    # со share_weights; ранг, dropout вмешательства, wd без смещений, разогрев, обрезка нормы 1.0.
+    # reft_save_epochs — промежуточные чекпойнты того же прогона (эпоха — гиперпараметр, как у LoRA).
+    reft_grid: list[dict] = field(default_factory=lambda: [{"layers": "all", "lr": 9e-4}, {"layers": "all", "lr": 3e-3}])
+    reft_rank: int = 8
+    reft_positions: int = 7
+    reft_epochs: int = 6
+    reft_save_epochs: list[int] = field(default_factory=lambda: [2, 4])
+    reft_dropout: float = 0.05
+    reft_weight_decay: float = 0.0
+    reft_warmup_ratio: float = 0.1
+    reft_grad_accum: int = 8
+    # CLAS: все слои, все токены; c с нуля; лучшая эпоха — по loss на отложенной части train.
+    clas_grid: list[dict] = field(default_factory=lambda: [{"lr": 3e-3, "lr_bias": 3e-3},
+                                                           {"lr": 3e-3, "lr_bias": 0.5}])
+    clas_epochs: int = 8
+    clas_grad_accum: int = 10
+    clas_val_frac: float = 0.1
+    # PSR (FocusedSteeringModule): S-PSR — по одному слою из psr_layer_fracs, A-PSR — все слои.
+    psr_layer_fracs: list[float] = field(default_factory=lambda: [0.5])
+    psr_epochs: int = 15
+    psr_lr: float = 1e-3
+    psr_weight_decay: float = 1e-6
+    psr_reg: float = 0.1
+    psr_strengths: list[float] = field(default_factory=lambda: [0.5, 1.0, 1.5, 2.0])
+    # Linear-AcT: сила λ
+    linact_strengths: list[float] = field(default_factory=lambda: [0.25, 0.5, 0.75, 1.0])
+
+
+@dataclass
 class TransferCfg:
     # Разведка переноса (Experiment.transfer): методы, выбранные на val, на задачах с типами
     # требований, которых не было в train (unseen), и со знакомыми типами на свежем seed (seen).
@@ -215,6 +251,7 @@ class ExperimentConfig:
     gate: GateCfg = field(default_factory=GateCfg)
     tact: TactCfg = field(default_factory=TactCfg)
     act: ActCfg = field(default_factory=ActCfg)
+    full: FullCfg = field(default_factory=FullCfg)
     transfer: TransferCfg = field(default_factory=TransferCfg)
     eval: EvalCfg = field(default_factory=EvalCfg)
 
@@ -288,6 +325,14 @@ class ExperimentConfig:
             raise ValueError(f"unknown tact.window {self.tact.window!r}")
         if self.episode.max_steps < 1:
             raise ValueError("episode.max_steps must be >= 1")
+        if self.full.train_dtype not in ("float32", "float16", "bfloat16"):
+            raise ValueError("full.train_dtype must be float32, float16 or bfloat16")
+        for g in self.full.reft_grid:
+            if "lr" not in g or set(g) - {"layers", "lr", "rank", "positions", "epochs"}:
+                raise ValueError(f"full.reft_grid entries: lr and optional layers/rank/positions/epochs, got {g}")
+        for g in self.full.clas_grid:
+            if set(g) != {"lr", "lr_bias"}:
+                raise ValueError(f"full.clas_grid entries need exactly lr and lr_bias, got {g}")
         for g in self.lora.grid:
             if set(g) - {"lr", "epochs"} or not {"lr", "epochs"} <= set(g):
                 raise ValueError(f"lora.grid entries need exactly lr and epochs, got {g}")
@@ -313,7 +358,7 @@ def load_yaml(path: str | Path) -> ExperimentConfig:
 
 
 _SECTIONS = ("model", "data", "decision", "probe", "steer", "episode", "lora", "gate", "tact",
-             "act", "transfer", "eval")
+             "act", "full", "transfer", "eval")
 
 
 def _flatten(d: dict[str, Any], prefix: str = "") -> dict[str, Any]:

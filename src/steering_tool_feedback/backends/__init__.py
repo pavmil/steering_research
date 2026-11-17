@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from .base import (Backend, Decision, Intervention, Prompt, ResolvedAdapter, ResolvedAffine,
-                   ResolvedAffineStack, ResolvedSteer, ResolvedTact, auto_layers)
+                   ResolvedAffineStack, ResolvedModules, ResolvedSteer, ResolvedTact, auto_layers)
 from .mock import MockBackend
 
 __all__ = ["Backend", "Decision", "Intervention", "MockBackend", "Prompt", "ResolvedAdapter", "ResolvedAffine",
-           "ResolvedAffineStack", "ResolvedSteer", "ResolvedTact", "auto_layers", "load_backend"]
+           "ResolvedAffineStack", "ResolvedModules", "ResolvedSteer", "ResolvedTact", "auto_layers", "load_backend"]
 
 
 def load_backend(model_cfg) -> Backend:

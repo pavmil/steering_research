@@ -76,7 +76,29 @@ class ResolvedAdapter:
     path: str
 
 
-Intervention = ResolvedSteer | ResolvedTact | ResolvedAffine | ResolvedAffineStack
+@dataclass
+class ResolvedModules:
+    """Метод для сравнения в полной форме (baselines.py): модули на нескольких слоях.
+    payload — {kind, rule, site, parts: [{layer, arrays}]}; strength — u (PSR), λ (Linear-AcT), множитель
+    поправки (LoReFT, CLAS; у авторов 1). positions заполняет бэкенд по длине промпта (правило rule):
+    'fl:<p>' — первые и последние p токенов промпта, 'answer' — с последнего токена промпта и весь ответ,
+    'all' — все токены. fns — собранные модули (кэш бэкенда, не сериализуется)."""
+
+    modules_id: str
+    payload: dict
+    strength: float = 1.0
+    positions: Any = None
+
+    @property
+    def window(self) -> PositionWindow | None:
+        """Для решения о кэше системного хода: начало вмешательства."""
+        if self.positions is None:
+            return None
+        s = self.positions.start
+        return PositionWindow(s, s + 1, "post_message")
+
+
+Intervention = ResolvedSteer | ResolvedTact | ResolvedAffine | ResolvedAffineStack | ResolvedModules
 
 
 @dataclass

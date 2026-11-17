@@ -52,7 +52,7 @@ jupyter lab notebooks/
 ## Структура
 
 ```
-notebooks/                     эксперименты: 00_TEMPLATE + 01–15 (список — docs/PIPELINE.md)
+notebooks/                     эксперименты: 00_TEMPLATE + 01–16 (список — docs/PIPELINE.md)
 configs/                       YAML-конфиги для запуска без ноутбука (stf-run --config)
 docs/                          гипотезы, метрики, план, литература, PIPELINE, JOURNAL, drafts/
 src/steering_tool_feedback/    код (устанавливаемый пакет)
@@ -61,7 +61,9 @@ src/steering_tool_feedback/    код (устанавливаемый пакет
   backends/                    HF (CPU / MPS / CUDA) и mock
   methods.py                   baseline, strong_prompt, restate, explicit_state, steering,
                                steering_gated, tact, lora, sham-контроли
-  interventions.py             поправки в точке вызова: linmap*, контроли, методы для сравнения
+  interventions.py             поправки в точке вызова: linmap*, контроли, упрощённые методы для сравнения
+  baselines.py                 методы для сравнения в полной форме: LoReFT (pyreft), CLAS, PSR, Linear-AcT
+  run_notebook.py              долгий прогон ноутбука без Jupyter, вывод вписывается потом
   crossslice.py                H4′: условный срез против глобального
   gates.py  journal.py         вердикты H1–H4′; журнал
   simulator.py  windows.py     парные миры; окна позиций

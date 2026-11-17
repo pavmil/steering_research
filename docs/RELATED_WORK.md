@@ -141,6 +141,21 @@ CANS и Linear-AcT.
 - **Вывод:** обязательные сравнения — PSR и CLAS (тот же класс), Linear-AcT (та же закрытая форма) и
   LoReFT с честным подбором.
 
+**Проверка кода авторов (2026-11-17, для полных версий в `baselines.py`).** Код читал как данные, скрипты не запускал.
+- **LoReFT** — [stanfordnlp/pyreft](https://github.com/stanfordnlp/pyreft), коммит `dafd099`: `LoreftIntervention`,
+  `get_intervention_locations`, рецепт `examples/loreft/train.py`. Используется сам пакет (pyreft + pyvene 0.1.8),
+  совпадение нашего хука вывода с pyvene проверено тестом.
+- **PSR** — [Nokia-Bell-Labs/steer-like-the-llm](https://github.com/Nokia-Bell-Labs/steer-like-the-llm):
+  `FocusedSteeringModule`, лучшая конфигурация в `default_model_configs.py`, потеря PSI по всем слоям, AdamW
+  lr 1e-3, wd 1e-6, 15 эпох. Это заменяет строку таблицы выше («оптимизатор не найден»).
+- **Linear-AcT** — [apple/ml-act](https://github.com/apple/ml-act): `linear_ot.yaml`, `LinearProj.optimize`;
+  `post_attention_layernorm`, усреднение по токенам, послойная оценка, диапазон q_0_100. Строка «в v1 кода нет»
+  устарела: репозиторий есть.
+- **CLAS** — [bhdsc/CLAS](https://github.com/bhdsc/CLAS) по ссылке из статьи отдаёт 404 (2026-11-17). Метод сделан
+  по тексту статьи.
+- **CANS** — [Eric-Arya/CANS-Steer](https://github.com/Eric-Arya/CANS-Steer) пока не читал (решение Павла: после
+  новых типов пар).
+
 **Найдено, не прочитано:** [Local Linearity of LLMs Enables Activation Steering via Model-Based Linear Optimal
 Control, 2604.19018](https://arxiv.org/abs/2604.19018).
 

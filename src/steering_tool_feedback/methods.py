@@ -125,6 +125,23 @@ METHODS: dict[str, MethodSpec] = {
     "clas": MethodSpec("clas", "baseline", affine=True, fitted=True,
                        note="CLAS (2604.24693) в точке вызова: (c·[h; 1])·d, d — DiffMean верных и "
                             "неверных состояний базы, c — градиент по CE верного действия."),
+    # Методы для сравнения в полной форме — по коду и рецептам авторов (baselines.py, решение 2026-11-17).
+    "reft_full": MethodSpec("reft_full", "baseline", affine=True, fitted=True,
+                            note="LoReFT из pyreft: h + Rᵀ(Wh + b − Rh) на выходе блоков нескольких слоёв, первые и "
+                                 "последние p токенов промпта; CE вызова, рецепт examples/loreft."),
+    "clas_full": MethodSpec("clas_full", "baseline", affine=True, fitted=True,
+                            note="CLAS: (c_l·[h; 1])·d_l на выходе каждого блока, на каждом токене; d_l — разность "
+                                 "средних верных и неверных состояний базы; c — NLL вызова."),
+    "psr_full": MethodSpec("psr_full", "baseline", affine=True, fitted=True,
+                           note="S-PSR (steer-like-the-llm): u·ReLU(hw + b)·z на одном слое, токены ответа; MSE до "
+                                "потока учителя-промпта на всех слоях."),
+    "apsr_full": MethodSpec("apsr_full", "baseline", affine=True, fitted=True,
+                            note="A-PSR: модуль PSR на каждом слое, та же цель."),
+    "linact_full": MethodSpec("linact_full", "baseline", affine=True, fitted=True,
+                              note="Linear-AcT (ml-act): поканальный перенос на post_attention_layernorm всех слоёв, "
+                                   "все токены; источник — промпты, где база ошиблась, цель — где права."),
+    "linact_prompt_full": MethodSpec("linact_prompt_full", "baseline", affine=True, fitted=True,
+                                     note="Linear-AcT: источник — промпты базы, цель — промпты учителя (где он прав)."),
     "cast": MethodSpec("cast", "baseline", cast=True, fitted=True,
                        note="CAST (2409.05907): условие по PC1 контраста состояний, порог по F1."),
 }
@@ -237,6 +254,17 @@ class AffineStackSpec:
 
 
 @dataclass
+class ModulesSpec:
+    """*_full: метод для сравнения в полной форме (baselines.py) — модули modules_id, сила strength."""
+
+    modules_id: str
+    strength: float = 1.0
+
+    def fingerprint(self) -> str:
+        return sha(["modules", self.modules_id, round(self.strength, 6)], 12)
+
+
+@dataclass
 class CastSpec:
     """cast: условие (вектор cond_id на слое cond_layer, порог, направление) + вектор поведения."""
 
@@ -261,7 +289,7 @@ class MethodRun:
     gate: GateSpec | None = None
     tact: TactSpec | None = None
     adapter: AdapterSpec | None = None
-    affine: AffineSpec | AffineStackSpec | None = None
+    affine: AffineSpec | AffineStackSpec | ModulesSpec | None = None
     cast: CastSpec | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 

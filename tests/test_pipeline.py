@@ -974,3 +974,62 @@ def test_hf_gated_affine_and_clas(chatml_tokenizer):
     assert am.U.shape == (d, 1) and np.allclose(am.P[0], dvec / np.linalg.norm(dvec), atol=1e-5)
     assert np.allclose(np.cross(am.a0[:3], am.P[0][:3]), 0, atol=1e-5)
     assert all(p.requires_grad for p in be.model.parameters())
+
+
+FULL = ["baseline", "linmap_prompt", "reft_full", "clas_full", "psr_full", "apsr_full", "linact_full",
+        "linact_prompt_full"]
+
+
+def test_full_baselines_on_mock(root):
+    """Методы в полной форме (baselines.py): данные LoRA, кэш обученных модулей, отбор на val, перенос, цена."""
+    ov = {"eval.methods": FULL, "transfer.n_tasks": 40, "transfer.episode_methods": [],
+          "full.reft_grid": [{"layers": "all", "lr": 1e-3, "epochs": 3}, {"layers": 2, "lr": 3e-3, "epochs": 3}],
+          "full.reft_save_epochs": [1, 2], "full.psr_strengths": [0.5, 1.0]}
+    exp = _exp(root, **ov)
+    exp.run("fit")
+    f = exp.state["fitted"]
+    n = exp.backend.n_layers
+    for m in FULL[2:]:
+        assert f[m]["select"] == "val" and f[m]["rows"] and f[m]["row"] is f[m]["row_val"], m
+        assert all(r["modules_id"] in exp.modules_by_id for r in f[m]["rows"])
+    # LoReFT: 2 конфигурации × 3 чекпойнта эпох; чекпойнты одного прогона — один train_id
+    rr = f["reft_full"]["rows"]
+    assert {(r["layers"], r["epochs"]) for r in rr} == {(L, e) for L in ("all", "1,10") for e in (1, 2, 3)}
+    assert len({r["train_id"] for r in rr}) == 2 and {r["positions"] for r in rr} == {"f7+l7"}
+    # CLAS — все слои, единичные направления; PSR — по слою на конфигурацию и все слои; Linear-AcT — сила λ
+    pay = exp.modules_by_id[f["clas_full"]["rows"][0]["modules_id"]]
+    assert [p["layer"] for p in pay["parts"]] == list(range(n))
+    assert all(abs(np.linalg.norm(p["arrays"]["d"]) - 1) < 1e-5 for p in pay["parts"])
+    assert {r["layers"] for r in f["psr_full"]["rows"]} == {str(L) for L in exp._act_layers(exp.cfg.full.psr_layer_fracs)}
+    assert {r["layers"] for r in f["apsr_full"]["rows"]} == {"all"}
+    assert {r["strength"] for r in f["psr_full"]["rows"]} == {0.5, 1.0}
+    assert {r["strength"] for r in f["linact_full"]["rows"]} == set(exp.cfg.full.linact_strengths)
+    assert f["linact_prompt_full"]["cost"]["teacher_seconds"] >= 0
+    # выбранные модули сохранены в папке прогона; решения различаются по силе (кэш по fingerprint)
+    assert list((exp.dir / "modules").glob("reft_full_*.npz"))
+    exp.transfer()
+    for m in FULL[2:]:
+        if f[m]["row"] is not None:
+            assert m in exp.state["summaries"]["transfer:seen"]
+    vs = exp.vs_table("transfer:unseen", "linmap_prompt").set_index("method")
+    assert "baseline" in vs.index and "linmap_prompt" not in vs.index
+    assert (vs["ci_low"] <= vs["diff"]).all() and (vs["diff"] <= vs["ci_high"]).all()
+    assert exp.vs_table("transfer:unseen", "no_such").empty
+    ct = exp.cost_table("transfer:seen").set_index("method")
+    if "reft_full" in ct.index:
+        assert ct.loc["reft_full", "train_grid_s"] >= ct.loc["reft_full", "train_s"] > 0
+        assert ct.loc["reft_full", "n_params"] > 0
+    # повтор — всё из кэша, включая обучение
+    be = MockBackend()
+    exp2 = _exp(root, backend=be, **ov)
+    exp2.run("fit")
+    assert be.calls == {"decide": 0, "record": 0, "train": 0}
+
+
+def test_full_configs_validated():
+    from steering_tool_feedback.config import ExperimentConfig
+
+    with pytest.raises(ValueError):
+        ExperimentConfig.make(overrides={"full.reft_grid": [{"layers": "all"}]})
+    with pytest.raises(ValueError):
+        ExperimentConfig.make(overrides={"full.clas_grid": [{"lr": 1e-3}]})

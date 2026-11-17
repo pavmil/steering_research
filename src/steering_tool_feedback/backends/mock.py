@@ -28,7 +28,8 @@ import numpy as np
 from .. import simulator as S
 from ..store import sha
 from ..windows import PositionWindow
-from .base import Decision, Prompt, ResolvedAffine, ResolvedAffineStack, ResolvedSteer, ResolvedTact
+from .base import (Decision, Prompt, ResolvedAffine, ResolvedAffineStack, ResolvedModules, ResolvedSteer,
+                   ResolvedTact)
 
 _WIN = {"tool_content": (100, 120), "field_read": (105, 108),
         "post_message": (116, 124), "pre_action": (124, 128), "action_point": (127, 128)}
@@ -104,6 +105,13 @@ class MockBackend:
             r = max(p.U.shape[1] for p in steer.parts)
             good = self.gain * 0.75 * (1 - math.exp(-a)) * min(1.0, r / 8)
             return good, min(self.cost * 0.45 * a, 0.9)
+        if isinstance(steer, ResolvedModules):
+            # Полная форма метода: сила зависит от вида и числа слоёв, вред растёт с силой.
+            k = {"loreft": 0.8, "clas": 0.6, "psr": 0.55, "linact": 0.4}[steer.payload["kind"]]
+            depth = min(1.0, len(steer.payload["parts"]) / 4)
+            s = steer.strength
+            good = self.gain * k * (0.6 + 0.4 * depth) * (1 - math.exp(-1.5 * s))
+            return good, min(self.cost * 0.4 * s, 0.9)
         if isinstance(steer, ResolvedTact):
             cos = float(np.mean([abs(float(ax.unit @ self._use[ax.layer])) * self._profile(ax.layer)
                                  for ax in steer.axes]))
@@ -250,6 +258,54 @@ class MockBackend:
                        {"rank": 1, "layer": layer, "lr": lr, "lr_bias": lr_bias, "epochs": epochs})
         return am, {"train_seconds": 0.0, "epoch_losses": [], "n_trainable": self.hidden_size + 1,
                     "n_examples": len(examples)}
+
+    def prompt_ids(self, prompt):
+        return [len(prompt.key)]
+
+    def train_full(self, kind, *args, train_dtype="float32", **kw):
+        """Заглушки методов в полной форме: payload правильной формы (baselines.py), без обучения."""
+        self.calls["train"] += 1
+        d, seed = self.hidden_size, int(kw.get("seed", 0))
+        rng = np.random.default_rng(seed + len(args[0]))
+        f32 = np.float32
+        if kind == "loreft":
+            ex, layers, rank, pos, lr, epochs = args[:6]
+            saves = sorted(set(int(e) for e in kw.get("save_epochs", ())) | {int(epochs)})
+            out = {}
+            for ep in saves:
+                parts = [{"layer": int(L), "arrays": {
+                    "R": np.linalg.qr(rng.normal(size=(d, rank)))[0].astype(f32),
+                    "W": (0.01 * ep * rng.normal(size=(rank, d))).astype(f32), "b": np.zeros(rank, f32)}}
+                    for L in layers]
+                out[ep] = {"kind": "loreft", "rule": f"fl:{int(pos)}", "site": "block", "parts": parts,
+                           "train_seconds": 0.1 * ep, "epoch": ep}
+            return out, {"train_seconds": 0.1 * epochs, "epoch_losses": [1.0 / (e + 1) for e in range(epochs)],
+                         "n_examples": len(ex)}
+        if kind == "clas":
+            ex, dirs = args[:2]
+            parts = [{"layer": int(L), "arrays": {"c": (0.01 * rng.normal(size=d + 1)).astype(f32),
+                                                  "d": (np.asarray(v) / max(np.linalg.norm(v), 1e-12)).astype(f32)}}
+                     for L, v in sorted(dirs.items())]
+            return ({"kind": "clas", "rule": "all", "site": "block", "epoch": 1, "parts": parts},
+                    {"train_seconds": 0.1, "epoch_losses": [1.0], "val_losses": [1.0], "best_epoch": 1,
+                     "n_examples": len(ex), "n_val_examples": 1})
+        if kind == "psr":
+            ex, layers = args[:2]
+            parts = [{"layer": int(L), "arrays": {"w": (0.01 * rng.normal(size=d)).astype(f32),
+                                                  "b": np.zeros(1, f32), "z": (0.01 * rng.normal(size=d)).astype(f32)}}
+                     for L in layers]
+            return ({"kind": "psr", "rule": "answer", "site": "block", "parts": parts},
+                    {"train_seconds": 0.1, "teacher_seconds": 0.0, "psi_before": 1.0,
+                     "epoch_psi_normalized": [0.9], "n_examples": len(ex)})
+        if kind == "linact":
+            src, dst = args[:2]
+            n = min(len(src), len(dst))
+            parts = [{"layer": L, "arrays": {"omega": np.ones(d, f32), "beta": np.zeros(d, f32),
+                                             "qlo": -np.ones(d, f32), "qhi": np.ones(d, f32)}}
+                     for L in range(self.n_layers)]
+            return ({"kind": "linact", "rule": "all", "site": "post_attention_layernorm", "parts": parts},
+                    {"fit_seconds": 0.1, "n_per_set": n})
+        raise ValueError(kind)
 
     def train_adapter(self, examples, lora_cfg, lr, epochs, out_dir):
         self.calls["train"] += 1

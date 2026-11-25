@@ -172,6 +172,8 @@ def test_psr_formula_and_training():
     ex = [(s, list(rng.integers(0, 64, 26)), a) for s, a in _examples(6)]
     pay, info = BL.train_psr_full(be, ex, [1, 2], epochs=4, lr=1e-2)
     assert info["epoch_psi_normalized"][-1] < info["epoch_psi_normalized"][0]
+    # кэш учителя — только отрезок ответа (последний токен ввода + 4 токена ответа) на 4 слоях, float32
+    assert info["teacher_cache_bytes"] == 6 * 4 * 5 * 32 * 4
     assert pay["rule"] == "answer" and BL.n_trainable(pay) == 2 * (32 + 1 + 32)
 
 

@@ -551,8 +551,11 @@ def train_psr_full(be: Any, examples: Sequence[tuple[list[int], list[int], list[
             with _record_blocks(model, all_layers, rec):
                 model(input_ids=be._tensor(list(t_ids) + list(ans)), logits_to_keep=1)
             a = len(t_ids) - 1
-            teacher.append([rec[L][0, a:].float() for L in all_layers])
+            # clone: срез — вид на весь выход слоя; у float32-модели .float() не копирует, и кэш держал бы
+            # все ~900 позиций × все слои × все примеры (прогон 20261125-033620 ушёл в подкачку, 34 ГБ)
+            teacher.append([rec[L][0, a:].detach().float().clone() for L in all_layers])
     t_teacher = time.perf_counter() - t0
+    teacher_bytes = int(sum(x.untyped_storage().nbytes() for ts in teacher for x in ts))
 
     def psi_loss(k: int) -> tuple[Any, Any]:
         s_ids, _, ans = examples[k]
@@ -591,7 +594,7 @@ def train_psr_full(be: Any, examples: Sequence[tuple[list[int], list[int], list[
                                                  "z": z.weight[0].detach().float().cpu().numpy()}}
                          for L, (z, loc) in mods.items()]}
     info = {"train_seconds": round(time.perf_counter() - t0, 1), "teacher_seconds": round(t_teacher, 1),
-            "psi_before": round(psi0, 6), "epoch_psi_normalized": [round(x, 4) for x in psi_losses],
+            "teacher_cache_bytes": teacher_bytes, "psi_before": round(psi0, 6), "epoch_psi_normalized": [round(x, 4) for x in psi_losses],
             "n_examples": len(examples)}
     return payload, info
 

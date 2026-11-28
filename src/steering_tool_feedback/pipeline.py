@@ -2414,6 +2414,34 @@ class Experiment:
                          "ref_sensitivity": sm[ref]["sensitivity"], "ref_specificity": sm[ref]["specificity"]})
         return pd.DataFrame(rows)
 
+    def kind_table(self, split: str):
+        """Успех каждого метода по типу требования (меняющие и инвариантные пары; в скобках — число пар)."""
+        import pandas as pd
+
+        recs = (self.state.get("records") or {}).get(split) or {}
+        kind = {t.task_id: S.requirement_kind(t) for t in self.state["splits"].get(split, [])}
+        rows = []
+        for m, rs in recs.items():
+            by: dict[str, list[bool]] = defaultdict(list)
+            for r in rs:
+                if r["pair_type"] in M.MAIN_TYPES:
+                    by[kind[r["task_id"]]].append(bool(r["ok"]))
+            rows.append({"method": m, **{f"{k} (n={len(v) // 2})": round(float(np.mean(v)), 3)
+                                         for k, v in sorted(by.items())}})
+        return pd.DataFrame(rows)
+
+    def action_table(self, split: str):
+        """Доли выбранных действий у каждого метода (меняющие и инвариантные пары, обе ветки)."""
+        import pandas as pd
+
+        recs = (self.state.get("records") or {}).get(split) or {}
+        rows = []
+        for m, rs in recs.items():
+            acts = [r["action"] for r in rs if r["pair_type"] in M.MAIN_TYPES]
+            rows.append({"method": m, **{a: round(acts.count(a) / max(1, len(acts)), 3)
+                                         for a in S.ACTIONS if a in acts}})
+        return pd.DataFrame(rows).fillna(0.0)
+
     def fit_table(self, method: str):
         import pandas as pd
 

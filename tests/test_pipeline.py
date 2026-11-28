@@ -1015,6 +1015,11 @@ def test_full_baselines_on_mock(root):
     assert "baseline" in vs.index and "linmap_prompt" not in vs.index
     assert (vs["ci_low"] <= vs["diff"]).all() and (vs["diff"] <= vs["ci_high"]).all()
     assert exp.vs_table("transfer:unseen", "no_such").empty
+    kt = exp.kind_table("transfer:seen").set_index("method")
+    assert set(kt.index) == set(exp.state["records"]["transfer:seen"]) and len(kt.columns) == 3
+    assert ((kt >= 0) & (kt <= 1)).all().all()
+    at = exp.action_table("transfer:unseen").set_index("method")
+    assert np.allclose(at.sum(axis=1), 1.0)
     ct = exp.cost_table("transfer:seen").set_index("method")
     if "reft_full" in ct.index:
         assert ct.loc["reft_full", "train_grid_s"] >= ct.loc["reft_full", "train_s"] > 0

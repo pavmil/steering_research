@@ -61,7 +61,7 @@ _LINMAP_KIND = {"linmap": "contrast", "linmap_prompt": "prompt", "linmap_mix": "
 AFFINE_METHODS = ("linmap_lora", "linmap", "linmap_prompt", "linmap_mix", "reft", "linact", "linact_prompt",
                   "psr", "clas")
 # Методы для сравнения в полной форме (baselines.py): модули на многих слоях и позициях
-FULL_METHODS = ("reft_full", "clas_full", "psr_full", "apsr_full", "linact_full", "linact_prompt_full")
+FULL_METHODS = ("reft_full", "clas_full", "psr_full", "apsr_full", "apsr_mix", "linact_full", "linact_prompt_full")
 
 # Методы, которые сравниваются со steering в вердикте ALT (CONTEXT.md §3:
 # «если явное состояние или промпт дают то же качество дешевле — тезис отвергается»).
@@ -306,7 +306,8 @@ class Experiment:
         if isinstance(spec, AffineStackSpec):
             return ResolvedAffineStack(tuple(self._resolve_affine(p) for p in spec.parts))
         am = self.affines_by_id[spec.affine_id]
-        return ResolvedAffine(spec.layer, am.U, am.P, am.a0, spec.alpha, gate_w=am.gate_w, gate_b=am.gate_b)
+        return ResolvedAffine(spec.layer, am.U, am.P, am.a0, spec.alpha, gate_w=am.gate_w, gate_b=am.gate_b,
+                              hard_gate=am.hard_gate)
 
     def _run(self, method: str, steer: SteerSpec | None = None, gate: GateSpec | None = None,
              tact: TactSpec | None = None, adapter: AdapterSpec | None = None,
@@ -329,6 +330,7 @@ class Experiment:
         w = task.branch(branch)
         return {**out, "task_id": task.task_id, "branch": branch, "trial": trial,
                 "pair_type": task.pair_type, "domain": task.domain,
+                "pair_axis": "goal" if task.other_request is not None else "tool",
                 "explicit": task.condition_explicit, "position": task.critical_step_position,
                 "ok": S.score_action(out["action"], w), "allowed": sorted(w.allowed_actions),
                 "split": split, "method": mr.spec.name}
@@ -493,6 +495,12 @@ class Experiment:
             keys = sorted(set(ka) & set(kb))
             dlt = M.episode_delta([ka[k] for k in keys], [kb[k] for k in keys])
             out["fixed"], out["broken"] = dlt.fixed, dlt.broken
+        if {r.get("pair_axis") for r in recs} == {"goal", "tool"}:
+            out["by_axis"] = {}
+            for axis in ("goal", "tool"):
+                subset = [r for r in recs if r["pair_axis"] == axis]
+                ref = [r for r in base if r["pair_axis"] == axis] if base is not None else None
+                out["by_axis"][axis] = self.summarize(subset, ref)
         return out
 
     def compare(self, recs_a: list[dict], recs_b: list[dict]) -> dict[str, Any]:
@@ -517,6 +525,22 @@ class Experiment:
         if not rep.ok:
             raise ValueError(f"аудит данных не пройден:\n{rep}")
         splits = S.split_tasks(tasks, tuple(c.split), seed=c.seed, stratify_pair_type=c.stratify_pair_type)
+        if c.goal_tasks:
+            goals = S.build_goal_pairs(c.goal_tasks, c.seed, S.TRANSFER_SEEN, "goal")
+            goal_splits = S.split_tasks(goals, tuple(c.split), seed=c.seed, stratify_pair_type=True)
+            for name in splits:
+                splits[name].extend(goal_splits[name])
+            tasks.extend(goals)
+            rep = S.audit(tasks)
+            if not rep.ok:
+                raise ValueError(f"аудит данных не пройден: {rep}")
+        if c.extra_train_pairs:
+            extra = S.extra_v3_pairs(tasks, c.seed, c.extra_train_pairs)
+            splits["train"].extend(extra)
+            tasks.extend(extra)
+            rep = S.audit(tasks)
+            if not rep.ok:
+                raise ValueError(f"аудит расширенного train не пройден: {rep}")
         self.state.update(tasks=tasks, splits=splits)
         by_pos: dict[str, int] = defaultdict(int)
         for t in tasks:
@@ -526,6 +550,9 @@ class Experiment:
                    "splits": {k: len(v) for k, v in splits.items()},
                    "data_hash": sha([[t.task_id, t.history, t.world_0.observation(),
                                       t.world_1.observation()] for t in tasks])}
+        if c.goal_tasks:
+            summary["goal_pairs"] = {name: len(group) for name, group in goal_splits.items()}
+            summary["data_hash"] = sha([(t.task_id, S.signature(t)) for t in tasks])
         self.state["data_summary"] = summary
         self._save_json("data.json", summary)
         self.log(f"data: {summary['splits']}  types={summary['by_type']}  "
@@ -619,11 +646,15 @@ class Experiment:
             best[r["layer"]] = max(best.get(r["layer"], 0.0), r["auroc"])
         return sorted(sorted(best, key=best.get, reverse=True)[: c.top_k_layers])
 
+    def _supervised_tasks(self) -> list[S.PairedTask]:
+        return [t for t in self._tasks("train") if t.pair_type in M.TARGET_TYPES or t.other_request is not None]
+
     def _train_ok(self, kinds=M.TARGET_TYPES) -> dict[tuple[str, int], bool]:
         """Верно ли база решила каждую ветку train (trial 0) — метка для CAA, гейта, TACT."""
         recs = self.state["records"]["train"]["baseline"]
         return {(r["task_id"], r["branch"]): r["ok"] for r in recs
-                if r["pair_type"] in kinds and r["trial"] == 0}
+                if r["trial"] == 0 and (r["pair_type"] in kinds or
+                    (kinds == M.TARGET_TYPES and r.get("pair_axis") == "goal"))}
 
     def vectors(self) -> list[dict[str, Any]]:
         """CAA только на train и только на меняющих парах: решения базы, где агент
@@ -631,7 +662,7 @@ class Experiment:
         иначе вмешательство знало бы правильный ответ."""
         self._need("data", "baseline")
         ok = self._train_ok()
-        tasks = {t.task_id: t for t in self._tasks("train", M.TARGET_TYPES)}
+        tasks = {t.task_id: t for t in self._supervised_tasks()}
         prompts = [(k, self._prompt(tasks[k[0]], k[1])) for k in sorted(ok)]
         layers, windows = self._steer_layers(), list(self.cfg.steer.windows)
         acts = self._acts([p for _, p in prompts], layers, windows)
@@ -879,7 +910,7 @@ class Experiment:
         """Данные LoRA и методов в полной форме: меняющие пары train, обе ветки; вход — ровно промпт
         оценки, цель — верный вызов в формате шаблона. Ключи (task_id, ветка) — в том же порядке."""
         keys, examples = [], []
-        for t in self._tasks("train", M.TARGET_TYPES):
+        for t in self._supervised_tasks():
             for b in (0, 1):
                 gold = sorted(t.branch(b).allowed_actions)[0]
                 examples.append(self.backend.sft_example(self._prompt(t, b), gold, self._call_args(t, b, gold)))
@@ -916,7 +947,7 @@ class Experiment:
 
     def _train_changing(self) -> tuple[list[S.PairedTask], list[tuple[str, int]]]:
         """Те же данные, что у вектора и LoRA: целевые пары train (меняющие / global), обе ветки."""
-        tasks = self._tasks("train", M.TARGET_TYPES)
+        tasks = self._supervised_tasks()
         return tasks, [(t.task_id, b) for t in tasks for b in (0, 1)]
 
     def _fit_affine_grid(self, name: str, maps: dict[tuple, Any], alphas: list[float],
@@ -954,6 +985,8 @@ class Experiment:
         parts = [am.U.ravel(), am.P.ravel(), am.a0]
         if am.gate_w is not None:                       # без гейта id прежний (кэш решений не меняется)
             parts += [am.gate_w, np.array([am.gate_b], np.float32)]
+        if am.hard_gate:
+            parts.append(np.array([1.0], np.float32))
         aid = sha(np.concatenate(parts).tobytes(), 12)
         self.affines_by_id[aid] = am
         return aid
@@ -983,6 +1016,18 @@ class Experiment:
         """(тег кэша, промпт базы → промпт учителя) для cfg.act.teacher: двухшаговый вариант
         (explicit_state, restate) или одношаговый метод-промпт (policy_prompt — правило g1 в system)."""
         dc, teacher = self.cfg.decision, self.cfg.act.teacher
+        if teacher == "facts":
+            if self.cfg.data.generator != "v3" or self.cfg.data.goal_tasks:
+                raise ValueError("facts requires standard v3 training tasks")
+            train = {t.task_id: t for t in self._supervised_tasks()}
+
+            def with_facts(p: Prompt) -> Prompt:
+                t, b = train[p.meta["task_id"]], p.meta["branch"]
+                msgs = t.prompt(b)
+                msgs[-1]["content"] += "\n" + S.training_facts(t, b)
+                return self._prompt_msgs(msgs, t.essential_field(b), {**p.meta, "variant": "facts"})
+
+            return f"call_point@facts-v1:{sha([dc.mode, dc.temperature], 8)}", with_facts
         if teacher in TWO_STEP:
             ask, go, n_ask = TWO_STEP[teacher]
             return (f"call_point@prompt:{sha([ask, go, n_ask, dc.mode, dc.temperature], 8)}",
@@ -1525,9 +1570,22 @@ class Experiment:
 
         c = self.cfg.full
         ex, t = self._teacher_positives()
-        if not ex:
+        fallback = []
+        if name == "apsr_mix" and "reason" not in t:
+            tasks, keys = self._train_changing()
+            by_id = {task.task_id: task for task in tasks}
+            ok = self._train_ok()
+            for (tid, b), teacher_ok in zip(keys, t["teacher_ok"], strict=True):
+                task = by_id[tid]
+                p = self._prompt(task, b)
+                gold = sorted(task.branch(b).allowed_actions)[0]
+                ids, _ = self.backend.reft_example(p, gold)
+                fallback.append((ids, len(self.backend.prompt_ids(p)) - 1, gold, ok[tid, b], teacher_ok))
+            if not all(t["teacher_ok"]) and not any(ok.values()):
+                return {"rows": [], "row": None, "reason": "нет верных состояний базы для центроидов"}
+        if not ex and not fallback:
             return {"rows": [], "row": None, "reason": t.get("reason", "учитель не решил верно ни одного примера")}
-        data_id = sha(ex, 12)
+        data_id = sha([name, ex, fallback] if name == "apsr_mix" else ex, 12)
         n = self.backend.n_layers
         cands = []
         for layers in layer_sets:
@@ -1537,7 +1595,8 @@ class Experiment:
 
             def train(layers=layers, hp=hp, desc=desc):
                 self.log(f"{name}: обучение L[{desc}], {hp['epochs']} эп. на {len(ex)} примерах учителя …")
-                pay, info = self.backend.train_full("psr", ex, layers, train_dtype=c.train_dtype, **hp)
+                extra = {"centroid_examples": fallback} if fallback else {}
+                pay, info = self.backend.train_full("psr", ex, layers, train_dtype=c.train_dtype, **hp, **extra)
                 self.log(f"{name}: готов за {info['train_seconds']} с, PSI/PSI0 по эпохам "
                          f"{info['epoch_psi_normalized']}")
                 return {"final": pay}, info
@@ -1558,6 +1617,9 @@ class Experiment:
     def _fit_apsr_full(self) -> dict[str, Any]:
         """A-PSR: модуль на каждом слое."""
         return self._fit_psr_any("apsr_full", [list(range(self.backend.n_layers))])
+
+    def _fit_apsr_mix(self) -> dict[str, Any]:
+        return self._fit_psr_any("apsr_mix", [list(range(self.backend.n_layers))])
 
     def _fit_linact_any(self, name: str, src: list[list[int]], dst: list[list[int]],
                         cost: dict[str, Any]) -> dict[str, Any]:
@@ -1778,6 +1840,17 @@ class Experiment:
         c = self.cfg.transfer
         sets = S.build_transfer_set(c.n_tasks, c.seed, tuple(c.seen), tuple(c.unseen),
                                     family="g1" if self.cfg.data.generator == "g1" else "v3")
+        if self.cfg.data.goal_tasks:
+            for i, (name, kinds) in enumerate((("seen", c.seen), ("unseen", c.unseen))):
+                sets["goal_" + name] = S.build_goal_pairs(len(sets[name]), c.seed + i, tuple(kinds), f"xg{i}_")
+            # Для двух запросов с общим ответом проверяем и каждую ветку по отдельности.
+            occupied = {sha(t.prompt(b)) for k, ts in self.state["splits"].items()
+                        if not k.startswith("transfer:") for t in ts for b in (0, 1)}
+            for name, ts in sets.items():
+                branch_ids = {sha(t.prompt(b)) for t in ts for b in (0, 1)}
+                if occupied & branch_ids:
+                    raise ValueError(f"{name}: transfer prompt overlaps another split")
+                occupied.update(branch_ids)
         known = {S.signature(t) for k, v in self.state["splits"].items()
                  if not k.startswith("transfer:") for t in v}
         res: dict[str, Any] = {"cfg": {"n_tasks": c.n_tasks, "seed": c.seed, "seen": list(c.seen),
@@ -2267,7 +2340,7 @@ class Experiment:
 
         if "data" not in self.done:
             self.data()
-        tasks = self._tasks("train", M.TARGET_TYPES)[:n_samples]
+        tasks = self._supervised_tasks()[:n_samples]
         # Загрузка модели, построение промптов и прогрев (кэш системного хода) — вне замера.
         prompts = [self._prompt(t, 0) for t in tasks]
         self.backend.decide(self._prompt(tasks[0], 1), self.cfg.decision.mode, None,
@@ -2509,8 +2582,8 @@ class Experiment:
              "dirty": self.git["dirty"], "notes": self.cfg.notes,
              "diff": self.cfg.diff_from_default(), "flags": list(dict.fromkeys(self.flags)),
              "table": "\n\n".join(t for t in [self._md_table()] + [
-                 self._md_table(k) for k in ("transfer:seen", "transfer:unseen")
-                 if self.state["summaries"].get(k)] if t),
+                 self._md_table(k) for k in self.state["summaries"]
+                 if k.startswith("transfer:") and self.state["summaries"].get(k)] if t),
              "verdicts": v, "conclusion": conclusion,
              "next_step": next_step}
         block = J.run_entry(self.store.root, f) if journal else ""
@@ -2543,6 +2616,8 @@ def _affine_arrays(am: Any) -> dict[str, np.ndarray]:
     out = {"U": am.U, "P": am.P, "a0": am.a0}
     if am.gate_w is not None:
         out.update(gate_w=am.gate_w, gate_b=np.array([am.gate_b], np.float32))
+        if am.hard_gate:
+            out["hard_gate"] = np.array(True)
     return out
 
 

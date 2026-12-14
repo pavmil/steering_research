@@ -176,3 +176,13 @@ def test_scored_tokens_are_canonical_chatml(chatml_tokenizer):
 def test_scored_tokens_are_canonical_real(real_tokenizer):
     """Регрессия (Qwen3-1.7B): отдельный токен `"` после имени стоил ~−37 nats."""
     _check_name_tokens(real_tokenizer, {"enable_thinking": False})
+
+
+def test_goal_pair_windows_real_template(real_tokenizer):
+    tasks = S.build_goal_pairs(10, 12, ("quantity",), "wg")
+    for t in tasks:
+        for b in (0, 1):
+            p = prepare_prompt(real_tokenizer, t.prompt(b), essential_field=t.essential_field(b),
+                               tools=t.tools_schema())
+            assert t.branch(b).observation() in _text(p, "tool_content")
+            assert t.essential_field(b) in _text(p, "field_read")

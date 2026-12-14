@@ -195,6 +195,11 @@ class MockBackend:
                arg_tokens=40):
         self.calls["decide"] += 1
         boost, harm = self._steer_effect(steer)
+        active = None
+        if isinstance(steer, ResolvedAffine) and steer.hard_gate:
+            h = self.record_call_point(prompt, [steer.layer])[steer.layer]
+            active = int(h @ steer.gate_w + steer.gate_b > 0)
+            boost, harm = boost * active, harm * active
         if prompt.meta.get("variant") == "strong_prompt":
             boost += 0.12
         if prompt.meta.get("variant") == "policy":
@@ -203,8 +208,11 @@ class MockBackend:
             boost += 0.24
         if adapter is not None:
             boost, harm = boost + 0.3, harm + 0.04
-        return self._decision(prompt, self._decide(prompt, boost, harm, trial), steer=steer,
-                              with_args=with_args)
+        result = self._decision(prompt, self._decide(prompt, boost, harm, trial), steer=steer,
+                                with_args=with_args)
+        if active is not None:
+            result.hook_changed = active
+        return result
 
     def decide_two_step(self, prompt, ask, go, ask_tokens, mode, temperature, trial,
                         adapter=None, with_args=False, arg_tokens=40):
@@ -222,6 +230,12 @@ class MockBackend:
 
     def decide_restate(self, prompt, mode, temperature, trial):
         return self.decide_two_step(prompt, "restate", "go", 48, mode, temperature, trial)
+
+    def score_call_points(self, prompt, layers):
+        return self.decide(prompt, "scored", None, 0.0, 0).action, self.record_call_point(prompt, layers)
+
+    def score_call_point(self, prompt, layer):
+        return self.decide(prompt, "scored", None, 0.0, 0).action, self.record_call_point(prompt, [layer])[layer]
 
     def record_call_point(self, prompt, layers, adapter=None):
         rec = self.record(prompt, layers, ["action_point"])
@@ -296,7 +310,8 @@ class MockBackend:
                      for L in layers]
             return ({"kind": "psr", "rule": "answer", "site": "block", "parts": parts},
                     {"train_seconds": 0.1, "teacher_seconds": 0.0, "psi_before": 1.0,
-                     "epoch_psi_normalized": [0.9], "n_examples": len(ex)})
+                     "epoch_psi_normalized": [0.9], "n_examples": len(ex) + sum(
+                         not row[4] for row in kw.get("centroid_examples", ()))})
         if kind == "linact":
             src, dst = args[:2]
             n = min(len(src), len(dst))

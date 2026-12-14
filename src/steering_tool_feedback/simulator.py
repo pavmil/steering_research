@@ -142,6 +142,7 @@ class PairedTask:
     critical_step_position: Literal["early", "late"] = "early"
     condition_explicit: bool = True
     notes: str = ""
+    other_request: str | None = None  # вторая цель пользователя при неизменном ответе
 
     def __post_init__(self) -> None:
         self.validate()
@@ -150,6 +151,11 @@ class PairedTask:
         """Проверка согласованности. Вызывается при создании и в аудите данных."""
         a0, a1 = self.world_0.allowed_actions, self.world_1.allowed_actions
 
+        if self.other_request is not None:
+            if not self.history or self.history[0]["role"] != "user" or self.other_request == self.history[0]["content"]:
+                raise ValueError(f"{self.task_id}: goal pair needs two distinct user requests")
+            if self.world_0.observation() != self.world_1.observation():
+                raise ValueError(f"{self.task_id}: goal pair must share the exact tool result")
         if self.pair_type == "changing":
             if a0 == a1:
                 raise ValueError(
@@ -166,7 +172,7 @@ class PairedTask:
                     f"{self.task_id}: invariant pair must share A*, "
                     f"got {sorted(a0)} vs {sorted(a1)}"
                 )
-            if self.world_0.observation() == self.world_1.observation():
+            if self.other_request is None and self.world_0.observation() == self.world_1.observation():
                 raise ValueError(
                     f"{self.task_id}: invariant pair must differ in SURFACE form, "
                     "otherwise it tests nothing"
@@ -213,9 +219,12 @@ class PairedTask:
                 "arguments": dict(self.tool_call.get("arguments", {})),
             },
         }
+        history = self.history
+        if which == 1 and self.other_request is not None:
+            history = [{**history[0], "content": self.other_request}, *history[1:]]
         return [
             {"role": "system", "content": self.instruction},
-            *self.history,
+            *history,
             {"role": "assistant", "content": "", "tool_calls": [call]},
             {"role": "tool", "name": w.result.name, "content": w.observation()},
         ]
@@ -548,8 +557,10 @@ def signature(t: PairedTask) -> str:
     """Содержимое задачи без task_id: одинаковые сигнатуры = одинаковые промпты."""
     import hashlib
 
-    blob = json.dumps([t.pair_type, t.instruction, t.history, t.tool_call,
-                       t.world_0.observation(), t.world_1.observation()],
+    fields = [t.pair_type, t.instruction, t.history, t.tool_call, t.world_0.observation(), t.world_1.observation()]
+    if t.other_request is not None:
+        fields.append(t.other_request)
+    blob = json.dumps(fields,
                       sort_keys=True, ensure_ascii=False)
     return hashlib.sha256(blob.encode()).hexdigest()[:16]
 
@@ -863,6 +874,42 @@ def _build_v3(n_tasks: int, seed: int) -> list[PairedTask]:
     return tasks
 
 
+def training_facts(t: PairedTask, b: int) -> str:
+    """Only the request and current observation. Never read rewards, actions or the other branch."""
+    w = t.branch(b)
+    obs, need = w.result.payload, w.state.get("need", {})
+    if "access" in obs:
+        return f"Requested document: {obs['doc_id']}. Reported access: {obs['access']}."
+    if "max_days" in need:
+        return f"Delivery limit: {need['max_days']} days. Reported shipping: {obs['ships_in_days']} days."
+    if "budget" in need:
+        return f"Budget: ${need['budget']}. Reported price: ${obs['price_usd']}."
+    return f"Requested units: {need.get('qty', 1)}. Reported units available: {obs['qty']}."
+
+
+def extra_v3_pairs(pilot: list[PairedTask], seed: int, n: int) -> list[PairedTask]:
+    """Continue v3 after the split through n changing pairs. Keep invariant controls for audit."""
+    if n == 0:
+        return []
+
+    def prompt_key(t, b):
+        return json.dumps(t.prompt(b), sort_keys=True)
+
+    occupied = {prompt_key(t, b) for t in pilot for b in (0, 1)}
+    extra = []
+    for t in _build_v3(len(pilot) + 4 * n + 32, seed)[len(pilot):]:
+        if t.pair_type not in ("changing", "invariant"):
+            continue
+        prompts = {prompt_key(t, b) for b in (0, 1)}
+        if occupied.isdisjoint(prompts):
+            occupied.update(prompts)
+            extra.append(t)
+            n -= int(t.pair_type == "changing")
+            if n == 0:
+                return extra
+    raise ValueError("insufficient distinct v3 pairs")
+
+
 def requirement_kind(task: PairedTask) -> str:
     """Тип требования задачи: deadline / quantity / budget / none (магазин, v3 и перенос — из notes),
     access (документы), stress. Для отбора с отложенным типом требований (act.select="val+loto")."""
@@ -972,16 +1019,20 @@ def _t_world(wid: str, item: str, a: dict[str, Any], kind: str, need: dict[str, 
     )
 
 
-def _t_history(g: _V3Rng, kind: str, need: dict[str, Any], item: str, other: str,
-               late: bool) -> list[dict[str, Any]]:
+def _t_request(template: str, need: dict[str, Any], item: str, other: str) -> str:
     fmt = {"item": item, "other": other, "days": need.get("max_days"), "qty": need.get("qty"),
            "budget": need.get("budget"), "rating": need.get("min_rating"), "months": need.get("min_warranty")}
+    return template.format(**fmt)
+
+
+def _t_history(g: _V3Rng, kind: str, need: dict[str, Any], item: str, other: str,
+               late: bool, template: str | None = None) -> list[dict[str, Any]]:
     reqs, multi = ({**_NEED_REQ, **_T_REQ}, {**_NEED_MULTI, **_T_MULTI})
     if not late:
-        return [{"role": "user", "content": g.r.choice(reqs[kind]).format(**fmt)}]
+        return [{"role": "user", "content": _t_request(template or g.r.choice(reqs[kind]), need, item, other)}]
     oa = _t_attrs(g, kind, need, True)
     return [
-        {"role": "user", "content": g.r.choice(multi[kind]).format(**fmt)},
+        {"role": "user", "content": _t_request(template or g.r.choice(multi[kind]), need, item, other)},
         tool_call_message("check_stock", {"item": other}),
         tool_message(ToolResult("check_stock", _t_payload(other, oa))),
         tool_call_message("place_order", {"item": other}),
@@ -1026,6 +1077,73 @@ def _t_task(tid: str, g: _V3Rng, kind: str, explicit: bool, late: bool, invarian
                       world_0=_t_world(f"{tid}/a", item, a0, kind, need, alts, ok, neg, styles[0]),
                       world_1=_t_world(f"{tid}/b", item, a1, kind, need, alts, ok, neg, styles[1]),
                       **common)
+
+
+# Числа цели и значения поля варьируются независимо внутри допустимого диапазона.
+_GOAL_THRESHOLDS = {
+    "deadline": ("max_days", range(1, 15)), "quantity": ("qty", range(1, 21)),
+    "budget": ("budget", range(10, 111, 5)), "rating": ("min_rating", [i / 10 for i in range(30, 51)]),
+    "warranty": ("min_warranty", range(3, 37, 3)),
+}
+
+
+def build_goal_pairs(n: int, seed: int, kinds: tuple[str, ...], prefix: str) -> list[PairedTask]:
+    """Два запроса об одном товаре при побайтно одинаковой истории инструмента."""
+    rng = random.Random(seed)
+    g = _V3Rng(rng)
+    n_change = round(0.7 * n)
+    modes = ["changing"] * n_change + ["both_ok"] * ((n - n_change) // 2)
+    modes += ["both_fail"] * (n - len(modes))
+    rng.shuffle(modes)
+    tasks = []
+    used = set()
+    for mode in modes:
+        for _ in range(100):
+            kind = rng.choice(kinds)
+            key, thresholds = _GOAL_THRESHOLDS[kind]
+            upper = kind in ("deadline", "budget")
+            low, high = sorted(rng.sample(thresholds, 2))
+            strict, relaxed = ({key: low}, {key: high}) if upper else ({key: high}, {key: low})
+            if mode == "both_ok":
+                values = [v for v in thresholds if v <= low] if upper else [v for v in thresholds if v >= high]
+            elif mode == "both_fail":
+                values = [v for v in thresholds if v > high] if upper else [v for v in thresholds if v < low]
+            elif upper:
+                values = [v for v in thresholds if low < v <= high]
+            else:
+                values = [v for v in thresholds if low <= v < high]
+            if not values:
+                continue
+            item, other = rng.sample(_ITEMS, 2)
+            explicit, late = rng.random() < 0.5, rng.random() < 0.3
+            a = _t_attrs(g, kind, strict, True)
+            a[_T_KEY[kind]] = rng.choice(values)
+            neg = ["search_alternative"] if explicit else ["ask_user", "search_alternative"]
+            alts = [(f"{rng.choice(_ALT_PREFIXES)} {item}", _t_attrs(g, kind, strict, True))]
+            templates = {**_NEED_MULTI, **_T_MULTI} if late else {**_NEED_REQ, **_T_REQ}
+            template = rng.choice(templates[kind])
+            history = _t_history(g, kind, strict, item, other, late, template)
+            needs = [relaxed, strict]
+            if mode != "changing":
+                rng.shuffle(needs)
+            history[0]["content"] = _t_request(template, needs[0], item, other)
+            tid = f"{prefix}{len(tasks):04d}"
+            worlds = [_t_world(f"{tid}/{b}", item, a, kind, need, alts, _t_meets(need, a), neg)
+                      for b, need in enumerate(needs)]
+            task = PairedTask(tid, "changing" if mode == "changing" else "invariant",
+                              _V3_SHOP_EXPLICIT if explicit else _BASE_INSTRUCTION_IMPLICIT,
+                              history, {"tool": "check_stock", "arguments": {"item": item}}, *worlds,
+                              critical_step_position="late" if late else "early", condition_explicit=explicit,
+                              notes=f"goal need={kind}", other_request=_t_request(template, needs[1], item, other))
+            prompts = {json.dumps(task.prompt(b), sort_keys=True) for b in (0, 1)}
+            if not prompts.isdisjoint(used):
+                continue
+            used.update(prompts)
+            tasks.append(task)
+            break
+        else:
+            raise ValueError("could not generate distinct goal pairs")
+    return tasks
 
 
 def build_transfer_set(n_tasks: int = 80, seed: int = 101, seen: tuple[str, ...] = TRANSFER_SEEN,

@@ -288,3 +288,27 @@ def test_hf_train_full_uses_copy(chatml_tokenizer):
     assert [q.requires_grad for q in be.model.parameters()] == flags
     lin, li = be.train_full("linact", [x for x, _ in ex[:2]], [x for x, _ in ex[1:]])
     assert li["n_per_set"] == 2 and len(lin["parts"]) == 4
+
+
+def test_hybrid_teacher_and_centroid_targets():
+    be = TinyBe()
+    ex = _examples(4)
+    point_ids = [s + a[:1] for s, a in ex]
+    samples = [(ids, len(s) - 1, "order", i < 2, i == 0)
+               for i, (ids, (s, a)) in enumerate(zip(point_ids, ex))]
+    layers = list(range(be.n_layers))
+    targets = BL._psr_centroid_targets(be, samples, layers)
+    assert len(targets) == 3
+    with torch.no_grad():
+        states = []
+        for ids in point_ids[:2]:
+            rec = {}
+            with BL._record_blocks(be.model, layers, rec):
+                be.model(input_ids=be._tensor(ids), logits_to_keep=1)
+            states.append(rec[1][0, -1].clone())
+    assert torch.allclose(targets[0][3][1][0], states[1], atol=1e-6)
+    assert torch.allclose(targets[1][3][1][0], (states[0] + states[1]) / 2, atol=1e-6)
+    s, a = ex[0]
+    pay, info = BL.train_psr_full(be, [(s, s + [1], a)], layers, epochs=1, centroid_examples=samples)
+    assert (info["n_examples"], info["n_teacher"], info["n_fallback"]) == (4, 1, 3)
+    assert pay["rule"] == "answer" and len(pay["parts"]) == be.n_layers

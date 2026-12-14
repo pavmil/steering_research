@@ -137,6 +137,8 @@ METHODS: dict[str, MethodSpec] = {
                                 "потока учителя-промпта на всех слоях."),
     "apsr_full": MethodSpec("apsr_full", "baseline", affine=True, fitted=True,
                             note="A-PSR: модуль PSR на каждом слое, та же цель."),
+    "apsr_mix": MethodSpec("apsr_mix", "baseline", affine=True, fitted=True,
+                           note="A-PSR с целью linmap_mix в точке выбора действия при ошибке учителя."),
     "linact_full": MethodSpec("linact_full", "baseline", affine=True, fitted=True,
                               note="Linear-AcT (ml-act): поканальный перенос на post_attention_layernorm всех слоёв, "
                                    "все токены; источник — промпты, где база ошиблась, цель — где права."),

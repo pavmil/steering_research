@@ -46,12 +46,14 @@ class AffineMap:
     info: dict
     gate_w: np.ndarray | None = None     # [d]
     gate_b: float = 0.0
+    hard_gate: bool = False
 
     def __call__(self, h: np.ndarray) -> np.ndarray:
         h = np.asarray(h, dtype=np.float64)
         out = h @ self.U @ self.P + self.a0
         if self.gate_w is not None:
-            out = out * np.maximum(h @ self.gate_w + self.gate_b, 0.0)[..., None]
+            score = h @ self.gate_w + self.gate_b
+            out = out * ((score > 0) if self.hard_gate else np.maximum(score, 0.0))[..., None]
         return out
 
     @property
@@ -68,7 +70,7 @@ class AffineMap:
 
 
 def fit_affine(H: np.ndarray, D: np.ndarray, rank: int, n_pcs: int = 32, ridge: float = 10.0,
-               seed: int = 0) -> AffineMap:
+               seed: int = 0, sample_weight: np.ndarray | None = None) -> AffineMap:
     """Закрытая форма: D ≈ δ(H). Стандартизация → PCA(n_pcs) → ridge → проекция на rank главных
     направлений предсказаний. Всё аффинно, поэтому сворачивается в δ(h) = h·U·P + a0."""
     from sklearn.decomposition import PCA
@@ -80,10 +82,19 @@ def fit_affine(H: np.ndarray, D: np.ndarray, rank: int, n_pcs: int = 32, ridge: 
     Z = (H - m) / s
     k = max(1, min(n_pcs, len(H) - 1, H.shape[1]))
     pca = PCA(n_components=k, random_state=seed).fit(Z)
-    reg = Ridge(alpha=ridge).fit(pca.transform(Z), D)
+    # Keep the feature basis fixed for the ablation. Mean-one weights preserve ridge strength.
+    if sample_weight is not None:
+        w = np.asarray(sample_weight, dtype=float)
+        if w.shape != (len(H),) or not np.isfinite(w).all() or np.any(w <= 0):
+            raise ValueError("weights must be positive, one per example")
+        sample_weight = w / w.mean()
+    reg = Ridge(alpha=ridge).fit(pca.transform(Z), D, sample_weight=sample_weight)
     Y = reg.predict(pca.transform(Z))
-    mu = Y.mean(0)
-    _u, _sv, vt = np.linalg.svd(Y - mu, full_matrices=False)
+    mu = np.average(Y, axis=0, weights=sample_weight)
+    residual = Y - mu
+    if sample_weight is not None:
+        residual *= np.sqrt(sample_weight[:, None])
+    _u, _sv, vt = np.linalg.svd(residual, full_matrices=False)
     P = vt[: max(1, min(rank, vt.shape[0]))]                     # [r, d]
     # ŷ(h) = ((h − m)/s − pca.mean_)·Cᵀ·coefᵀ + intercept;  проекция: mu + (ŷ − mu)·Pᵀ·P
     L = (np.diag(1.0 / s) @ pca.components_.T @ reg.coef_.T)    # [d, d_out]

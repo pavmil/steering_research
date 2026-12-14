@@ -511,9 +511,35 @@ def _record_blocks(model: Any, layers: Sequence[int], store: dict[int, Any]) -> 
             h.remove()
 
 
+def _psr_centroid_targets(be, samples, layers):
+    """Цели для ошибок учителя: как linmap_mix, в позиции перед именем действия на каждом слое."""
+    import torch
+
+    from .interventions import contrast_targets
+
+    states = []
+    with torch.no_grad():
+        for ids, _, _, _, _ in samples:
+            rec = {}
+            with _record_blocks(be.model, layers, rec):
+                be.model(input_ids=be._tensor(ids), logits_to_keep=1)
+            states.append(torch.stack([rec[L][0, -1].detach().float() for L in layers]).cpu().numpy())
+    # contrast_targets сохраняет исходное состояние, если база права; центроиды только по train.
+    H = np.stack(states).reshape(len(samples), -1)
+    D = contrast_targets(H, [r[3] for r in samples], [r[2] for r in samples])
+    targets = (H + D).astype(np.float32).reshape(len(samples), len(layers), -1)
+    out = []
+    for target, (ids, start, _, _, teacher_ok) in zip(targets, samples):
+        if not teacher_ok:
+            hs = torch.as_tensor(target, device=be.device)
+            out.append((ids, start, len(ids) - 1, [row[None, :] for row in hs]))
+    return out
+
+
 def train_psr_full(be: Any, examples: Sequence[tuple[list[int], list[int], list[int]]], layers: Sequence[int],
                    epochs: int = 15, lr: float = 1e-3, weight_decay: float = 1e-6, reg: float = 0.1,
-                   seed: int = 0) -> tuple[dict, dict[str, Any]]:
+                   seed: int = 0, centroid_examples: Sequence[tuple[list[int], int, str, bool, bool]] = ()
+                   ) -> tuple[dict, dict[str, Any]]:
     """examples — (промпт ученика, промпт учителя, ответ): только положительные. Модуль на каждом слое из layers:
     z (steering_proj), w, b (steering_location_fit_proj); u = 1 при обучении, b_m нет (use_steering_coeff_bias=False).
     Потеря — PSI по всем слоям на отрезке [последний токен ввода, конец) + reg·ReLU(1 − Σ fit)."""
@@ -544,7 +570,7 @@ def train_psr_full(be: Any, examples: Sequence[tuple[list[int], list[int], list[
 
     # поток учителя на отрезке ответа: без градиента, один раз
     t0 = time.perf_counter()
-    teacher: list[list[Any]] = []
+    training = []  # (вход ученика, начало вмешательства, начало участка потери, цели по слоям)
     with torch.no_grad():
         for s_ids, t_ids, ans in examples:
             rec: dict[int, Any] = {}
@@ -553,18 +579,20 @@ def train_psr_full(be: Any, examples: Sequence[tuple[list[int], list[int], list[
             a = len(t_ids) - 1
             # clone: срез — вид на весь выход слоя; у float32-модели .float() не копирует, и кэш держал бы
             # все ~900 позиций × все слои × все примеры (прогон 20261125-033620 ушёл в подкачку, 34 ГБ)
-            teacher.append([rec[L][0, a:].detach().float().clone() for L in all_layers])
+            targets = [rec[L][0, a:].detach().float().clone() for L in all_layers]
+            training.append((list(s_ids) + list(ans), len(s_ids) - 1, len(s_ids) - 1, targets))
+    if any(not row[4] for row in centroid_examples):
+        training.extend(_psr_centroid_targets(be, centroid_examples, all_layers))
     t_teacher = time.perf_counter() - t0
-    teacher_bytes = int(sum(x.untyped_storage().nbytes() for ts in teacher for x in ts))
+    teacher_bytes = int(sum(x.numel() * x.element_size() for _, _, _, ts in training for x in ts))
 
     def psi_loss(k: int) -> tuple[Any, Any]:
-        s_ids, _, ans = examples[k]
-        a = len(s_ids) - 1
+        ids, start, a, target = training[k]
         rec: dict[int, Any] = {}
-        group.set_positions(Positions(from_pos=a))
+        group.set_positions(Positions(from_pos=start))
         with _record_blocks(model, all_layers, rec):
-            model(input_ids=be._tensor(list(s_ids) + list(ans)), logits_to_keep=1)
-        psi = sum(((rec[L][0, a:].float() - teacher[k][i]) ** 2).mean(-1).mean() for i, L in enumerate(all_layers))
+            model(input_ids=be._tensor(ids), logits_to_keep=1)
+        psi = sum(((rec[L][0, a:].float() - target[i]) ** 2).mean(-1).mean() for i, L in enumerate(all_layers))
         r = sum(reg * torch.relu(1 - fits[L].sum()) for L in mods) if reg else 0.0
         return psi, r
 
@@ -573,13 +601,13 @@ def train_psr_full(be: Any, examples: Sequence[tuple[list[int], list[int], list[
     psi_losses = []
     with _frozen(model), module_hooks(model, parts, Positions(from_pos=0)) as group:
         with torch.no_grad():
-            psi0 = float(np.mean([float(psi_loss(k)[0]) for k in range(len(examples))]))
+            psi0 = float(np.mean([float(psi_loss(k)[0]) for k in range(len(training))]))
         opt = torch.optim.AdamW(params, lr=float(lr), weight_decay=float(weight_decay))
-        sched = _linear_schedule(opt, int(epochs) * len(examples), 0)
+        sched = _linear_schedule(opt, int(epochs) * len(training), 0)
         with torch.enable_grad():
             for _ in range(int(epochs)):
                 ep = []
-                for k in rng.permutation(len(examples)):
+                for k in rng.permutation(len(training)):
                     psi, r = psi_loss(int(k))
                     loss = psi / max(psi0, 1e-12) + r
                     opt.zero_grad(set_to_none=True)
@@ -595,7 +623,7 @@ def train_psr_full(be: Any, examples: Sequence[tuple[list[int], list[int], list[
                          for L, (z, loc) in mods.items()]}
     info = {"train_seconds": round(time.perf_counter() - t0, 1), "teacher_seconds": round(t_teacher, 1),
             "teacher_cache_bytes": teacher_bytes, "psi_before": round(psi0, 6), "epoch_psi_normalized": [round(x, 4) for x in psi_losses],
-            "n_examples": len(examples)}
+            "n_examples": len(training), "n_teacher": len(examples), "n_fallback": len(training) - len(examples)}
     return payload, info
 
 

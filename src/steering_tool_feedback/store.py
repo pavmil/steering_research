@@ -108,6 +108,7 @@ class Store:
         env = os.environ.get("STF_RESULTS_DIR")
         self.results = Path(results_dir) if results_dir else (Path(env) if env else self.root / "results")
         self.results.mkdir(parents=True, exist_ok=True)
+        self.cache_root = self.results / "cache"
 
     # --- прогон --------------------------------------------------------
     def new_run_dir(self, name: str, cfg_hash: str) -> tuple[str, Path]:
@@ -119,7 +120,7 @@ class Store:
 
     # --- кэши модели ---------------------------------------------------
     def cache_dir(self, model_key: str) -> Path:
-        d = self.results / "cache" / slug(model_key)
+        d = self.cache_root / slug(model_key)
         (d / "acts").mkdir(parents=True, exist_ok=True)
         return d
 

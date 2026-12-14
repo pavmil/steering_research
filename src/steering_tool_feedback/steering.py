@@ -117,9 +117,10 @@ class ActivationRecorder:
         acts = rec.pooled(prepared.windows["post_message"])   # {layer: [hidden]}
     """
 
-    def __init__(self, model: Any, layers: Sequence[int]):
+    def __init__(self, model: Any, layers: Sequence[int], *, last_only: bool = False):
         self.model = model
         self.layers = list(layers)
+        self.last_only = last_only
         self._store: dict[int, Any] = {}
         self._handles: list[Any] = []
 
@@ -129,6 +130,8 @@ class ActivationRecorder:
             if hidden.shape[0] != 1:
                 raise RuntimeError("ActivationRecorder supports batch=1 only")
             # Копия обязательна: буфер переиспользуется.
+            if self.last_only:
+                hidden = hidden[:, -1:, :]
             self._store[layer_idx] = hidden.detach().to("cpu", copy=True)
             return out
         return fn
@@ -507,7 +510,7 @@ class AffineHook(_WindowHook):
     """
 
     def __init__(self, layer: int, window: PositionWindow, U: Any, P: Any, a0: Any, alpha: float = 1.0,
-                 gate_w: Any = None, gate_b: float = 0.0):
+                 gate_w: Any = None, gate_b: float = 0.0, hard_gate: bool = False):
         super().__init__()
         self.layer, self.window, self.alpha = layer, window, float(alpha)
         self.U, self.P, self.a0 = np.asarray(U, np.float32), np.asarray(P, np.float32), np.asarray(a0, np.float32)
@@ -516,6 +519,11 @@ class AffineHook(_WindowHook):
         # гейт PSR: поправка умножается на ReLU(h·gate_w + gate_b); None — без гейта
         self.gate_w = None if gate_w is None else np.asarray(gate_w, np.float32)
         self.gate_b = float(gate_b)
+        self.hard_gate = hard_gate
+        if hard_gate:
+            if self.gate_w is None:
+                raise ValueError("hard gate requires a weight vector")
+            self.n_changed = 0
         if self.gate_w is not None and self.gate_w.shape != self.a0.shape:
             raise ValueError(f"bad gate shape {self.gate_w.shape}")
         self._t: tuple | None = None
@@ -534,15 +542,22 @@ class AffineHook(_WindowHook):
         x = hidden[:, mask, :].float()
         delta = (x @ U) @ P + a0
         if self.gate_w is not None:
-            delta = delta * torch.relu(x @ gw + self.gate_b)[..., None]
+            score = x @ gw + self.gate_b
+            if self.hard_gate:
+                active = score > 0
+                self.n_changed += int(active.sum())
+                delta = torch.where(active[..., None], delta, 0.)
+            else:
+                delta = delta * torch.relu(score)[..., None]
         hidden[:, mask, :] = (x + self.alpha * delta).to(hidden.dtype)
         return hidden
 
 
 @contextmanager
 def affine(model: Any, layer: int, window: PositionWindow, U: Any, P: Any, a0: Any,
-           alpha: float = 1.0, gate_w: Any = None, gate_b: float = 0.0) -> Iterator[AffineHook]:
-    hook = AffineHook(layer, window, U, P, a0, alpha, gate_w, gate_b)
+           alpha: float = 1.0, gate_w: Any = None, gate_b: float = 0.0,
+           hard_gate: bool = False) -> Iterator[AffineHook]:
+    hook = AffineHook(layer, window, U, P, a0, alpha, gate_w, gate_b, hard_gate)
     hook.attach(model)
     try:
         yield hook
@@ -555,7 +570,7 @@ def affine_stack(model: Any, parts: Sequence[Any]) -> Iterator["HookGroup"]:
     """Аффинные поправки на нескольких слоях (части — с полями layer, window, U, P, a0, alpha).
     Проверять group.n_applied == len(window): каждый слой отработал на всех позициях окна."""
     hooks = [AffineHook(p.layer, p.window, p.U, p.P, p.a0, p.alpha, getattr(p, "gate_w", None),
-                        getattr(p, "gate_b", 0.0)) for p in parts]
+                        getattr(p, "gate_b", 0.0), getattr(p, "hard_gate", False)) for p in parts]
     for h in hooks:
         h.attach(model)
     try:

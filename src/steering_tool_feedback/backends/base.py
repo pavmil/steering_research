@@ -54,6 +54,7 @@ class ResolvedAffine:
     window: PositionWindow | None = None
     gate_w: Any = None          # PSR: поправка умножается на ReLU(h·gate_w + gate_b)
     gate_b: float = 0.0
+    hard_gate: bool = False
 
 
 @dataclass
@@ -139,6 +140,10 @@ class Backend(Protocol):
 
     def record(self, prompt: Prompt, layers: list[int],
                windows: list[str]) -> dict[tuple[int, str], np.ndarray]: ...
+
+    def score_call_points(self, prompt: Prompt, layers: list[int]) -> tuple[str, dict[int, np.ndarray]]: ...
+
+    def score_call_point(self, prompt: Prompt, layer: int) -> tuple[str, np.ndarray]: ...
 
     def record_call_point(self, prompt: Prompt, layers: list[int],
                           adapter: ResolvedAdapter | None = None) -> dict[int, np.ndarray]: ...

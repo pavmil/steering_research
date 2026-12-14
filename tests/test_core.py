@@ -630,3 +630,21 @@ def test_interaction_bootstrap():
     assert est.delta_b.ci_high < 0
     same = M.interaction_bootstrap(ref_a, m_a, ref_a, m_a, n_boot=2000)
     assert same.mean == 0 and same.ci_low < 0 < same.ci_high
+
+
+def test_goal_pairs_change_only_user_threshold():
+    import re
+    from collections import Counter
+    from steering_tool_feedback import simulator as sim
+
+    kinds = sim.TRANSFER_SEEN + sim.TRANSFER_UNSEEN
+    tasks = sim.build_goal_pairs(100, 909, kinds, "testgoal")
+    assert Counter(t.pair_type for t in tasks) == {"changing": 70, "invariant": 30}
+    assert {sim.requirement_kind(t) for t in tasks} == set(kinds)
+    for t in tasks:
+        first, second = t.prompt(0), t.prompt(1)
+        assert first[:1] == second[:1] and first[2:] == second[2:]
+        a, b = first[1]["content"], second[1]["content"]
+        assert a != b and re.sub(r"\d+(?:\.\d+)?", "#", a) == re.sub(r"\d+(?:\.\d+)?", "#", b)
+        for w in (t.world_0, t.world_1):
+            assert sim._t_meets(w.state["need"], w.result.payload) == ("place_order" in w.allowed_actions)

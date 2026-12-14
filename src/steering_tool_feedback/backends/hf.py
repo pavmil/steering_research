@@ -175,7 +175,7 @@ class HFBackend:
             return BL.module_hooks(self.model, self._fns(steer), steer.positions)
         if isinstance(steer, ResolvedAffine):
             return ST.affine(self.model, steer.layer, steer.window, steer.U, steer.P, steer.a0, steer.alpha,
-                             steer.gate_w, steer.gate_b)
+                             steer.gate_w, steer.gate_b, steer.hard_gate)
         if isinstance(steer, ResolvedAffineStack):
             return ST.affine_stack(self.model, steer.parts)
         return ST.steering(self.model, steer.vector,
@@ -253,7 +253,8 @@ class HFBackend:
     # ------------------------------------------------------------------
     def score_actions(self, prompt_ids: list[int], steer: ResolvedSteer | ResolvedTact | None,
                       shared_prefix: bool = True,
-                      prefix: tuple[int, Any] = (0, None)) -> tuple[dict[str, float], Any]:
+                      prefix: tuple[int, Any] = (0, None),
+                      recorder=None) -> tuple[dict[str, float], Any]:
         """log p(токены имени действия | промпт + префикс вызова). Возвращает (scores, hook).
 
         shared_prefix=True: один prefill (вмешательство — только в нём: окна лежат в промпте),
@@ -277,7 +278,9 @@ class HFBackend:
             return scores, hook
         with torch.no_grad():
             with self._steer_ctx(steer) as hook:
-                out = self._forward_from(ids, prefix, use_cache=True, logits_to_keep=1)
+                # Only capture prefill, never the batched candidate continuations.
+                with recorder if recorder is not None else nullcontext():
+                    out = self._forward_from(ids, prefix, use_cache=True, logits_to_keep=1)
                 self._check_hook(hook, steer, 1)
             last = torch.log_softmax(out.logits[0, -1].float(), -1)
             names = list(cands)
@@ -417,6 +420,19 @@ class HFBackend:
                 return ResolvedAffineStack(tuple(dataclasses.replace(p, window=w) for p in steer.parts))
             return dataclasses.replace(steer, window=w)
         return steer
+
+    def score_call_point(self, prompt, layer: int) -> tuple[str, np.ndarray]:
+        action, states = self.score_call_points(prompt, [layer])
+        return action, states[layer]
+
+    def score_call_points(self, prompt, layers: list[int]) -> tuple[str, dict[int, np.ndarray]]:
+        """Score action names and collect all requested residuals in one prefill."""
+        ids = prompt.prepared.input_ids
+        with self._adapter_ctx(None):
+            prefix = self._system_prefix(ids, prompt.messages, prompt.tools, None)
+            rec = ST.ActivationRecorder(self.model, layers, last_only=True)
+            scores, _ = self.score_actions(ids, None, prefix=prefix, recorder=rec)
+        return max(scores, key=scores.get), {layer: rec.raw(layer)[-1].copy() for layer in layers}
 
     def record_call_point(self, prompt, layers, adapter=None) -> dict[int, np.ndarray]:
         """Скрытое состояние в точке вызова (последний токен промпта + префикса) на слоях."""

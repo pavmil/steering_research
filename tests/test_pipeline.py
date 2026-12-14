@@ -727,6 +727,13 @@ def test_hf_affine_at_call_point_and_loreft(chatml_tokenizer):
     assert max(abs(base[k] - zero.scores[k]) for k in base) < 1e-5
     assert on.hook_applied == 1 and max(abs(base[k] - on.scores[k]) for k in base) > 1e-4
     cp = be.record_call_point(ps[0], [1, 2])
+    action, state = be.score_call_point(ps[0], 2)
+    assert action == max(base, key=base.get)
+    np.testing.assert_allclose(state, cp[2], atol=1e-5)
+    multi_action, states = be.score_call_points(ps[0], [1, 2])
+    assert multi_action == action
+    for layer in [1, 2]:
+        np.testing.assert_allclose(states[layer], cp[layer], atol=1e-5)
     assert set(cp) == {1, 2} and cp[2].shape == (d,)
     # LoReFT: loss падает, веса модели снова обучаемы, форма — аффинная карта
     gold = [sorted(t.branch(1).allowed_actions)[0] for t in tasks]
@@ -1038,3 +1045,254 @@ def test_full_configs_validated():
         ExperimentConfig.make(overrides={"full.reft_grid": [{"layers": "all"}]})
     with pytest.raises(ValueError):
         ExperimentConfig.make(overrides={"full.clas_grid": [{"lr": 1e-3}]})
+
+
+def test_goal_pairs_and_hybrid_in_pipeline(root):
+    exp = _exp(root, **{"data.goal_tasks": 100, "eval.methods": ["baseline", "apsr_full", "apsr_mix", "lora"],
+                       "episode.on_val": False, "transfer.episode_methods": [], "transfer.n_tasks": 40})
+    exp.run("fit")
+    assert sum(exp.state["data_summary"]["goal_pairs"].values()) == 100
+    train, keys = exp._train_changing()
+    goal_ids = {t.task_id for t in train if t.other_request is not None}
+    assert len(goal_ids) == exp.state["data_summary"]["goal_pairs"]["train"]
+    assert {b for tid, b in keys if tid in goal_ids} == {0, 1}
+    fitted = exp.state["fitted"]
+    assert fitted["apsr_mix"]["rows"][0]["n_examples"] == len(keys)
+    assert fitted["apsr_mix"]["rows"][0]["train_id"] != fitted["apsr_full"]["rows"][0]["train_id"]
+    assert set(exp.state["summaries"]["val"]["baseline"]["by_axis"]) == {"goal", "tool"}
+    transfer = exp.transfer()
+    for name in ("seen", "unseen", "goal_seen", "goal_unseen"):
+        assert transfer[name]["methods"]["baseline"]["n_pairs"] == 20
+    assert "test" not in exp.done
+
+
+def test_scale_notebook_mock(root, monkeypatch):
+    import nbformat
+    from steering_tool_feedback import scale
+
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("MPLCONFIGDIR", str(root / "mpl"))
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    nb = nbformat.read(REPO / "notebooks/19_scale.ipynb", as_version=4)
+    nbformat.validate(nb)
+    run_mock = scale.run_curve
+    monkeypatch.setattr(scale, "run_curve", lambda model: run_mock("mock"))
+    ns = {}
+    for c in nb.cells:
+        if c.cell_type == "code":
+            exec(c.source, ns)
+    frame = ns["curve"]
+    assert len(frame) == 24 and frame.status.eq("ok").all()
+    assert frame.pairs.unique().tolist() == [55, 110, 220]
+    assert len(list((root / "results/scale").glob("*/curve.csv"))) == 1
+    pilot = S.build_pilot_set(160, seed=0, version="v3")
+    splits = S.split_tasks(pilot, (0.5, 0.2, 0.3), seed=0)
+    prior = [[t.task_id, S.signature(t)] for t in splits["train"] if t.pair_type == "changing"]
+    assert len(prior) == 55
+    for n in scale.SIZES:
+        group = frame[frame.pairs == n]
+        run = root / "results/runs" / group.run_id.iloc[0]
+        manifest = json.loads((run / "curve_data.json").read_text())
+        assert len(manifest["train"]) == n and manifest["train"][:len(prior)] == prior
+        prior = manifest["train"]
+        assert (run / "report.md").exists()
+        assert not list((run / "decisions").glob("test*"))
+        prep = json.loads((run / "preparation.json").read_text())
+        assert {x["n_examples"] for x in prep.values()} == {2*n}
+        assert prep["linmap_mix"]["base_s"] == prep["linmap"]["base_s"]
+        assert prep["linmap_mix"]["teacher_s"] > 0 and prep["linmap"]["teacher_s"] == 0
+    assert not (root / "results/test_lock.jsonl").exists()
+    for g in ("seen", "unseen"):
+        part = frame[frame.group == g]
+        ref = part[(part.method == "lora") & (part.pairs == 55)].iloc[0]
+        m = part[(part.method == "linmap_mix") & (part.pairs == 220)].iloc[0]
+        assert m.mean_diff_vs_lora_55 == pytest.approx(m.success - ref.success)
+        assert m.speedup_vs_lora_55 == pytest.approx(ref.prepare_min / m.prepare_min)
+
+
+def test_scale_facts_are_branch_local():
+    from steering_tool_feedback.simulator import training_facts as facts
+
+    tasks = S.build_pilot_set(160, seed=0, version="v3")
+    for t in tasks:
+        if t.pair_type != "changing":
+            continue
+        w = t.branch(0)
+        orig = facts(t, 0)
+        assert not any(a in orig for a in w.allowed_actions | t.branch(1).allowed_actions)
+        w.allowed_actions = frozenset({"unrelated"})
+        w.state.pop("negative", None)
+        t.world_1 = None
+        assert facts(t, 0) == orig
+        if S.requirement_kind(t) == "deadline":
+            assert f"limit: {w.state['need']['max_days']} days" in orig
+            assert f"shipping: {w.result.payload['ships_in_days']} days" in orig
+
+
+def test_search_notebook_mock(root, monkeypatch):
+    import nbformat
+    from steering_tool_feedback import search
+    from steering_tool_feedback.scale import scale_config
+
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("MPLCONFIGDIR", str(root / "mpl"))
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    nb = nbformat.read(REPO / "notebooks/20_search.ipynb", as_version=4)
+    nbformat.validate(nb)
+    run_mock = search.run_search
+    monkeypatch.setattr(search, "run_search", lambda model: run_mock("mock"))
+    ns = {}
+    for c in nb.cells:
+        if c.cell_type == "code":
+            exec(c.source, ns)
+    summary = ns["summary"]
+    assert summary.status.eq("ok").all()
+    assert len(summary) == 3 * 2 * 11
+    assert len(ns["validation"]) == 3 * 86
+    assert len(ns["timing"]) == 3
+    assert len(list((root / "results/search").glob("*/summary.csv"))) == 1
+    assert not (root / "results/test_lock.jsonl").exists()
+    for n in search.SIZES:
+        cfg = search.search_config(n)
+        assert cfg.data == scale_config(n, search.MODEL).data
+        assert cfg.transfer.seed != scale_config(n, search.MODEL).transfer.seed
+        subset = summary[summary.pairs == n]
+        run = root / "results/runs" / subset.run_id.iloc[0]
+        assert (run / "report.md").exists()
+        assert not list((run / "decisions").glob("test*"))
+        assert json.loads((run / "manifest.json").read_text())["stages"] == ["data", "fit", "transfer"]
+        fitted = json.loads((run / "fitted.json").read_text())
+        for name, count in zip(search.FAMILIES, (36, 24, 24)):
+            f = fitted[name]
+            assert len(f["rows"]) == count
+            assert f["row"]["success"] == max(r["success"] for r in f["rows"] if r["spec_drop"] <= .05)
+        for r in search.RANKS:
+            row = fitted[f"linmap@r{r}"]["row"]
+            assert (row["rank"], row["n_pcs"], row["alpha"], row["layers"]) == (r, 64, 1.5, [6])
+            assert row["effective_ranks"][0] <= r
+        stacks = fitted["linmap_stack"]["rows"]
+        assert {len(s["layers"]) for s in stacks} == {2, 3}
+        hybrid = fitted["linmap_stack@hybrid"]["rows"]
+        assert {tuple(s["targets"]) for s in hybrid} == {("base", "mix"), ("mix", "base")}
+        for r in stacks + hybrid:
+            assert sum(p.alpha for p in search._spec(r)["affine"].parts) == pytest.approx(r["alpha"])
+        for g in ("seen", "unseen"):
+            part = subset[subset.group == g]
+            assert (part.n_changing == 67).all() and (part.n_invariant == 33).all()
+            m = part[part.method == "linmap_stack@hybrid"].iloc[0]
+            ref = summary[(summary.method == "lora") & (summary.pairs == 55) & (summary.group == g)].iloc[0]
+            assert m.mean_diff_vs_lora_55 == pytest.approx(m.success - ref.success)
+
+
+def test_search_refuses_bad_adapter(tmp_path):
+    from steering_tool_feedback import search
+
+    source = tmp_path / "runs" / search.SOURCES[55][0]
+    source.mkdir(parents=True)
+    cfg = search.scale_config(55, search.MODEL)
+    cfg.save_yaml(source / "config.yaml")
+    (source / "manifest.json").write_text(json.dumps({"config_hash": cfg.hash()}))
+    with pytest.raises(ValueError, match="missing or changed LoRA"):
+        search.load_reference(tmp_path, 55)
+
+
+def test_selective_notebook_mock(root, monkeypatch):
+    import nbformat
+    from steering_tool_feedback import selective as sel
+
+    monkeypatch.chdir(root)
+    monkeypatch.setenv("MPLCONFIGDIR", str(root / "mpl"))
+    monkeypatch.setenv("MPLBACKEND", "Agg")
+    nb = nbformat.read(REPO / "notebooks/21_selective.ipynb", as_version=4)
+    nbformat.validate(nb)
+    mock = sel.run_selective
+    monkeypatch.setattr(sel, "run_selective", lambda model: mock("mock"))
+    ns = {}
+    for c in nb.cells:
+        if c.cell_type == "code":
+            exec(c.source, ns)
+    grid, frame = ns["validation"], ns["summary"]
+    assert len(grid) == 3 * 18 and len(frame) == 3 * 2 * 13
+    assert (grid.decisions == 238).all() and (grid.small_decisions == 58).all()
+    assert (grid.loto_decisions == 180).all()
+    assert np.allclose(grid.score, (grid.success + grid.loto_success) / 2)
+    assert np.allclose(grid.utility, grid.score - (grid.broken/238 + grid.loto_broken/180)/2)
+    assert not (root / "results/test_lock.jsonl").exists()
+    for n in (55, 110, 220):
+        sub = frame[frame.pairs == n]
+        run = root / "results/runs" / sub.run_id.iloc[0]
+        assert (run / "report.md").exists()
+        assert not list((run / "decisions").glob("test*"))
+        assert json.loads((run / "data.json").read_text())["splits"]["val"] == 121
+        variants = json.loads((run / "variants.json").read_text())
+        assert set(variants) == {"full", "budget", "deadline", "quantity"}
+        for k, methods in variants.items():
+            assert len(methods["es"]["es_theta"]) == 3
+            assert methods["both"]["ids"] != methods["weight"]["ids"]
+        gated = sub[sub.method == "linmap@both"]
+        assert gated.open_rate.between(0, 1).all()
+        for g in ("seen", "unseen"):
+            part = sub[sub.group == g].set_index("method")
+            expected = (part.success - part.loc["baseline", "success"]) * 200
+            assert np.allclose(expected, part.fixed - part.broken)
+            assert np.allclose(part.mean_diff_vs_original.dropna(),
+                               (part.success - part.loc["linmap@original", "success"]).dropna())
+
+
+def test_selective_fold_isolation(root):
+    from steering_tool_feedback.selective import selective_config, SelectiveExperiment
+    exp = SelectiveExperiment(selective_config(55, "mock"), root=root, verbose=False)
+    exp.data()
+    exp.check_data(55)
+    examples = [(t, b) for t in exp._supervised_tasks() for b in (0, 1)]
+    h, ok = exp._states(examples, False)
+    gold = np.array([sorted(t.branch(b).allowed_actions)[0] for t, b in examples])
+    kinds = np.array([S.requirement_kind(t) for t, b in examples])
+    h, ok = h[6], np.array(ok)
+    before = exp._fit_variants(h, ok, gold, kinds, "deadline", 0)
+    mask = kinds == "deadline"
+    h[mask] *= -100
+    ok[mask] = ~ok[mask]
+    gold[mask] = "changed"
+    after = exp._fit_variants(h, ok, gold, kinds, "deadline", 0)
+    assert all(before[k]["ids"] == after[k]["ids"] for k in before)
+
+
+def test_selective_weight_and_filter():
+    from steering_tool_feedback.selective import _pick
+    from steering_tool_feedback.interventions import fit_affine
+    rng = np.random.default_rng(42)
+    h = rng.normal(size=(90, 12))
+    delta = rng.normal(size=h.shape)
+    delta[:45] = 0.
+    plain = fit_affine(h, delta, 8)
+    weighted = fit_affine(h, delta, 8, sample_weight=np.repeat([4., 1.], 45))
+    assert np.linalg.norm(weighted(h[:45])) < np.linalg.norm(plain(h[:45]))
+    with pytest.raises(ValueError):
+        fit_affine(h, delta, 8, sample_weight=np.zeros(90))
+    a = dict(alpha=1., spec_drop=.1, small_spec_drop=.0, small_success=.95, score=.98)
+    b = dict(alpha=2., spec_drop=.0, small_spec_drop=.0, small_success=.85, score=.90)
+    assert _pick([a, b], "small_success", .05) is None
+    assert _pick([a, b], "score", .05) == b
+
+
+@pytest.mark.model
+def test_selective_hard_gate_hf(chatml_tokenizer):
+    pytest.importorskip("torch")
+    from dataclasses import replace
+    from conftest import make_tiny_llama
+    from steering_tool_feedback.backends import ResolvedAffine
+    from steering_tool_feedback.backends.hf import HFBackend
+
+    be = HFBackend(make_tiny_llama(vocab=len(chatml_tokenizer)), chatml_tokenizer, "tiny", "cpu")
+    task = S.build_pilot_set(30, seed=0)[0]
+    p = be.prompt(task.prompt(0), task.essential_field(0), S.tools_schema())
+    d = be.hidden_size
+    fixed = ResolvedAffine(2, np.zeros((d, 1)), np.zeros((1, d)), np.arange(d) / d)
+    off = replace(fixed, hard_gate=True, gate_w=np.zeros(d), gate_b=-1.)
+    on = replace(off, gate_b=.1)
+    base, closed, opened, full = [be.decide(p, "scored", m, 0., 0) for m in (None, off, on, fixed)]
+    assert closed.hook_changed == 0 and opened.hook_changed == 1
+    assert closed.scores == pytest.approx(base.scores)
+    assert opened.scores == pytest.approx(full.scores)
+    assert full.scores != pytest.approx(base.scores)

@@ -49,6 +49,8 @@ class ModelCfg:
 class DataCfg:
     generator: str = "v3"              # v2 — явный смысл ответа; v3 — смысл относительно цели;
                                        # g1 — глобальный срез H4′ (правило ask_user, контрольные пары)
+    goal_tasks: int = 0  # дополнительные пары со сменой цели в пилоте v3
+    extra_train_pairs: int = 0  # продолжение потока v3 после исходного разбиения
     n_tasks: int = 120
     seed: int = 0
     split: tuple[float, float, float] = (0.5, 0.2, 0.3)
@@ -288,6 +290,10 @@ class ExperimentConfig:
         d = self.to_dict()
         for k in self._DESCRIPTIVE:
             d.pop(k, None)
+        if not d["data"]["extra_train_pairs"]:
+            d["data"].pop("extra_train_pairs")
+        if not d["data"]["goal_tasks"]:
+            d["data"].pop("goal_tasks")  # сохранить хеш прежних конфигураций
         d["eval"].pop("reopen_test_reason", None)   # причина — описание, не параметр
         return d
 
@@ -316,6 +322,11 @@ class ExperimentConfig:
             raise ValueError("scored mode is deterministic: decision.n_trials must be 1")
         if self.decision.n_trials > 1 and self.decision.temperature <= 0:
             raise ValueError("n_trials > 1 needs temperature > 0, otherwise trials are identical")
+        if self.data.extra_train_pairs < 0 or (self.data.extra_train_pairs and
+                                              (self.data.generator != "v3" or self.data.goal_tasks)):
+            raise ValueError("extra_train_pairs requires standard v3 and a nonnegative count")
+        if self.data.goal_tasks < 0 or (self.data.goal_tasks and self.data.generator != "v3"):
+            raise ValueError("data.goal_tasks must be nonnegative and requires v3 when enabled")
         if self.data.generator not in ("v2", "v3", "g1"):
             raise ValueError("data.generator must be 'v2', 'v3' or 'g1'")
         if self.data.generator == "g1" and self.episode.enabled:

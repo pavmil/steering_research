@@ -32,7 +32,7 @@ def budget_config(n, model=MODEL):
     return cfg
 
 
-def _first_token(backend, prompt, layer):
+def first_token_states(backend, prompt, layers):
     """Approximate TRAIN decisions only. Same prefill and call point as score_call_points."""
     import torch
     from .steering import ActivationRecorder
@@ -44,11 +44,16 @@ def _first_token(backend, prompt, layer):
     ids = prompt.prepared.input_ids
     with backend._adapter_ctx(None), torch.no_grad():
         prefix = backend._system_prefix(ids, prompt.messages, prompt.tools, None)
-        with ActivationRecorder(backend.model, [layer], last_only=True) as rec:
+        with ActivationRecorder(backend.model, layers, last_only=True) as rec:
             out = backend._forward_from(ids + backend._prefix_ids(), prefix,
                                         use_cache=True, logits_to_keep=1)
         winner = int(out.logits[0, -1, first].float().argmax().item())
-    return list(names)[winner], rec.raw(layer)[-1].copy()
+    return list(names)[winner], {layer: rec.raw(layer)[-1].copy() for layer in layers}
+
+
+def _first_token(backend, prompt, layer):
+    action, states = first_token_states(backend, prompt, [layer])
+    return action, states[layer]
 
 
 def _targets(h, ok, gold, pred, contrast):
@@ -70,21 +75,24 @@ def _targets(h, ok, gold, pred, contrast):
     return delta
 
 
+def action_parts(h, delta, gold, rank, cfg):
+    """Three named action maps followed by a fourth map for the remaining actions."""
+    masks = [gold == action for action in ACTIONS] + [~np.isin(gold, ACTIONS)]
+    if rank % len(masks):
+        raise ValueError("rank must split evenly across action groups")
+    return [IV.fit_affine(h, np.where(mask[:, None], delta, 0.), rank // len(masks),
+                          cfg.act.n_pcs, cfg.act.ridge, cfg.data.seed) for mask in masks]
+
+
 def fit_map(h, ok, gold, pred, family, cfg):
     """One-vs-rest corrections, added algebraically. No action router at inference."""
     specialized, contrast = FAMILIES[family]
     delta = _targets(h, ok, gold, pred, contrast)
     rank, = cfg.act.ranks
 
-    def fit(d, r):
-        return IV.fit_affine(h, d, r, cfg.act.n_pcs, cfg.act.ridge, cfg.data.seed)
-
     if not specialized:
-        return fit(delta, rank)
-    masks = [gold == action for action in ACTIONS] + [~np.isin(gold, ACTIONS)]
-    if rank % len(masks):
-        raise ValueError("rank must split evenly across action groups")
-    parts = [fit(np.where(mask[:, None], delta, 0.), rank // len(masks)) for mask in masks]
+        return IV.fit_affine(h, delta, rank, cfg.act.n_pcs, cfg.act.ridge, cfg.data.seed)
+    parts = action_parts(h, delta, gold, rank, cfg)
     return IV.AffineMap(np.hstack([p.U for p in parts]), np.vstack([p.P for p in parts]),
                         sum(p.a0 for p in parts), {"n_pcs": parts[0].info["n_pcs"], "rank": rank})
 
@@ -227,7 +235,7 @@ class BudgetExperiment(SelectiveExperiment):
         return times, rows
 
 
-def _budget_rows(exp, n, first):
+def _cost_rows(exp, n, first):
     for row in _rows(exp, n, first):
         name, group = row["method"], row["group"]
         fit = exp.state["fitted"].get(name, {})
@@ -252,6 +260,15 @@ def _budget_rows(exp, n, first):
                     diff = exp.compare(records[name], free)
                     for k in ("mean_diff", "ci_low", "ci_high"):
                         row[k + "_vs_free"] = diff[k]
+        yield row
+
+
+def _budget_rows(exp, n, first):
+    for row in _cost_rows(exp, n, first):
+        if row.get("family"):
+            name = row["method"]
+            params = exp.state["fitted"][name]["row"]
+            records = exp.state["records"]["transfer:" + row["group"]]
             # Fixed-alpha single-factor contrasts on the very same paired tasks.
             family, mode = params["family"], params["mode"]
             a, b = FAMILIES[family]

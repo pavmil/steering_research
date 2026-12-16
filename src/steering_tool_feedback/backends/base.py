@@ -58,6 +58,15 @@ class ResolvedAffine:
 
 
 @dataclass
+class ResolvedNonlinear:
+    """Single-layer predictor of a residual update, bound at the action point."""
+    layer: int
+    predictor: Any
+    alpha: float = 1.0
+    window: PositionWindow | None = None
+
+
+@dataclass
 class ResolvedAffineStack:
     """Аффинные поправки на нескольких слоях сразу, в одной позиции (точке вызова): бюджет
     вмешательства распределён по слоям (идея SimplexLoRA, JOURNAL 2026-10-31)."""
@@ -99,7 +108,7 @@ class ResolvedModules:
         return PositionWindow(s, s + 1, "post_message")
 
 
-Intervention = ResolvedSteer | ResolvedTact | ResolvedAffine | ResolvedAffineStack | ResolvedModules
+Intervention = ResolvedSteer | ResolvedTact | ResolvedAffine | ResolvedAffineStack | ResolvedNonlinear | ResolvedModules
 
 
 @dataclass

@@ -65,6 +65,9 @@ def _effective_rank(am):
 
 
 class ActionStackExperiment(BudgetExperiment):
+    def _train_metadata(self):
+        return dict(groups=[*ACTIONS, "other"], profiles=PROFILES)
+
     def _extract(self):
         """One forward per train branch, shared across every map and fold."""
         start = perf_counter()
@@ -87,7 +90,7 @@ class ActionStackExperiment(BudgetExperiment):
                 np.array(gold), np.repeat([S.requirement_kind(t) for t in tasks], 2))
         elapsed = perf_counter() - start
         self._save_json("train_scoring.json", dict(actions=predictions, branches=len(ok),
-                        layers=layers, groups=[*ACTIONS, "other"], profiles=PROFILES,
+                        layers=layers, **self._train_metadata(),
                         cost_s=elapsed, budget_s=self.limit))
         return data, elapsed
 
@@ -148,6 +151,10 @@ class ActionStackExperiment(BudgetExperiment):
             group[_name(p, g, s)] = candidate(p, g, s)
         return group
 
+    def _select_winners(self, rows):
+        self._choose_budget("free", rows, False)
+        self._choose_budget("budget", rows, True)
+
     def search(self, ref):
         self._begin_search(ref)
         self.limit = load_reference(self.store.results, 55)["prepare_s"]/SPEED if ref else 136.
@@ -183,8 +190,7 @@ class ActionStackExperiment(BudgetExperiment):
         self.state["fitted"] = {}
         for name in variants["full"]:
             self._keep("linmap@" + name, [r for r in rows if r["family"] == name])
-        self._choose_budget("free", rows, False)
-        self._choose_budget("budget", rows, True)
+        self._select_winners(rows)
         times = dict(extraction_s=extraction_s, fit_with_folds_s=fitted,
                      budget_s=self.limit, val_s=sum(r["val_s"] for r in rows),
                      search_s=perf_counter()-start)

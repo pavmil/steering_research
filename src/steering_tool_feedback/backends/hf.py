@@ -46,7 +46,7 @@ from ..simulator import ACTIONS, tool_call_message  # noqa: E402
 from ..store import sha  # noqa: E402
 from ..windows import prepare_prompt  # noqa: E402
 from .base import (Decision, Prompt, ResolvedAdapter, ResolvedAffine, ResolvedAffineStack,  # noqa: E402
-                   ResolvedModules, ResolvedSteer, ResolvedTact)
+                   ResolvedModules, ResolvedNonlinear, ResolvedSteer, ResolvedTact)
 
 
 def pick_device(pref: str = "auto") -> str:
@@ -173,6 +173,8 @@ class HFBackend:
             from .. import baselines as BL
 
             return BL.module_hooks(self.model, self._fns(steer), steer.positions)
+        if isinstance(steer, ResolvedNonlinear):
+            return ST.nonlinear(self.model, steer.layer, steer.window, steer.predictor, steer.alpha)
         if isinstance(steer, ResolvedAffine):
             return ST.affine(self.model, steer.layer, steer.window, steer.U, steer.P, steer.a0, steer.alpha,
                              steer.gate_w, steer.gate_b, steer.hard_gate)
@@ -409,7 +411,7 @@ class HFBackend:
             if mode != "scored":
                 raise NotImplementedError("методы в полной форме оцениваются только в режиме scored")
             return dataclasses.replace(steer, positions=BL.positions_for(steer.payload["rule"], len(ids)))
-        if isinstance(steer, (ResolvedAffine, ResolvedAffineStack)) and steer.window is None:
+        if isinstance(steer, (ResolvedAffine, ResolvedAffineStack, ResolvedNonlinear)) and steer.window is None:
             import dataclasses
 
             from ..windows import PositionWindow

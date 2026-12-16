@@ -28,8 +28,8 @@ import numpy as np
 from .. import simulator as S
 from ..store import sha
 from ..windows import PositionWindow
-from .base import (Decision, Prompt, ResolvedAffine, ResolvedAffineStack, ResolvedModules, ResolvedSteer,
-                   ResolvedTact)
+from .base import (Decision, Prompt, ResolvedAffine, ResolvedAffineStack, ResolvedModules, ResolvedNonlinear,
+                   ResolvedSteer, ResolvedTact)
 
 _WIN = {"tool_content": (100, 120), "field_read": (105, 108),
         "post_message": (116, 124), "pre_action": (124, 128), "action_point": (127, 128)}
@@ -95,6 +95,9 @@ class MockBackend:
     def _steer_effect(self, steer) -> tuple[float, float]:
         if steer is None:
             return 0.0, 0.0
+        if isinstance(steer, ResolvedNonlinear):
+            # Synthetic backend only. Exercise the real prediction separately in decide().
+            return self.gain * .7 * (1 - math.exp(-steer.alpha)), min(self.cost * .5 * steer.alpha, .9)
         if isinstance(steer, ResolvedAffine):
             r = steer.U.shape[1] if hasattr(steer.U, "shape") else 1
             good = self.gain * 0.7 * (1 - math.exp(-steer.alpha)) * min(1.0, r / 8)
@@ -196,6 +199,11 @@ class MockBackend:
         self.calls["decide"] += 1
         boost, harm = self._steer_effect(steer)
         active = None
+        if isinstance(steer, ResolvedNonlinear):
+            h = self.record_call_point(prompt, [steer.layer])[steer.layer]
+            delta = steer.predictor(h)
+            if delta.shape != h.shape or not np.isfinite(delta).all():
+                raise ValueError("invalid nonlinear update")
         if isinstance(steer, ResolvedAffine) and steer.hard_gate:
             h = self.record_call_point(prompt, [steer.layer])[steer.layer]
             active = int(h @ steer.gate_w + steer.gate_b > 0)

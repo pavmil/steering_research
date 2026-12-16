@@ -502,6 +502,38 @@ def patched(model: Any, layer: int, window: PositionWindow, values: Any) -> Iter
         hook.detach()
 
 
+class NonlinearHook(_WindowHook):
+    """Use only the current residual at one action position. No task or labels."""
+    def __init__(self, layer, window, predictor, alpha):
+        super().__init__()
+        self.layer, self.window = layer, window
+        self.predictor, self.alpha = predictor, float(alpha)
+        if len(window) != 1 or window.apply_to_generated:
+            raise ValueError("nonlinear updates require one fixed position")
+
+    def _apply(self, hidden, mask):
+        import torch
+
+        # One small vector on CPU, avoiding repeated transfers of train banks to MPS.
+        x = hidden[:, mask, :].float()
+        h = x[0, 0].detach().cpu().numpy()
+        delta = np.asarray(self.predictor(h), dtype=np.float32)
+        if delta.shape != h.shape or not np.isfinite(delta).all():
+            raise ValueError("invalid nonlinear update")
+        hidden[:, mask, :] = (x + self.alpha * torch.as_tensor(delta, device=x.device)).to(hidden.dtype)
+        return hidden
+
+
+@contextmanager
+def nonlinear(model, layer, window, predictor, alpha):
+    hook = NonlinearHook(layer, window, predictor, alpha)
+    hook.attach(model)
+    try:
+        yield hook
+    finally:
+        hook.detach()
+
+
 class AffineHook(_WindowHook):
     """Аффинная поправка в позициях окна: h ← h + α·(h·U·P + a0), U ∈ R^{d×r}, P ∈ R^{r×d}.
 

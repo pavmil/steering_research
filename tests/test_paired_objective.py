@@ -124,7 +124,11 @@ def test_final_head(chatml_tokenizer):
     allowed = np.eye(len(w), dtype=bool)[np.arange(len(x))%len(w)]
     allowed[::5, -1] = True
     cfg = po.objective_config(55, "mock")
-    maps = [po.ce_map(x, allowed, (w, eps), cfg, b) for b in (False, True)]
+    # HFBackend.load disables autograd for inference. Optimizing the cached map
+    # must work in that mode and restore it after each SciPy callback.
+    with torch.no_grad():
+        maps = [po.ce_map(x, allowed, (w, eps), cfg, b) for b in (False, True)]
+        assert not torch.is_grad_enabled()
     def scores(x):
         return x @ w.T/np.sqrt((x*x).mean(-1, keepdims=True)+eps)
     def nll(x):

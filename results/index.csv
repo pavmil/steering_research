@@ -39,3 +39,4 @@ run_id,time,name,hypothesis,model,mode,stages,base_success,steer_success,paired_
 20261217-031222_nonlinear-55_f6a787,2026-12-17 05:21,nonlinear-55,explore,Qwen/Qwen3-1.7B,scored,data+fit+transfer,0.630,,,,,,,not_run,inconclusive,· not_run,· not_run,· not_run,3cce757,False,notebooks/24_nonlinear.ipynb
 20261217-052118_nonlinear-110_10bcc8,2026-12-17 07:08,nonlinear-110,explore,Qwen/Qwen3-1.7B,scored,data+fit+transfer,0.630,,,,,,,not_run,inconclusive,· not_run,· not_run,· not_run,3cce757,True,notebooks/24_nonlinear.ipynb
 20261217-070853_nonlinear-220_c7005e,2026-12-17 08:46,nonlinear-220,explore,Qwen/Qwen3-1.7B,scored,data+fit+transfer,0.630,,,,,,,not_run,inconclusive,· not_run,· not_run,· not_run,3cce757,True,notebooks/24_nonlinear.ipynb
+20261218-021925_objective-55_504b63,2026-12-18 02:19,objective-55,explore,Qwen/Qwen3-1.7B,scored,data,,,,,,,,not_run,not_run,· not_run,· not_run,· not_run,6ac1022,False,notebooks/25_objective.ipynb

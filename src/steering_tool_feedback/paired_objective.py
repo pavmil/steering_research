@@ -118,6 +118,8 @@ def ce_map(h, allowed, head, cfg, paired):
     opposite = mask.reshape(-1, 2, len(w)).flip(1).reshape_as(mask)
     disjoint = ~(mask & opposite).any(1)
 
+    # HFBackend.load disables autograd. Only the small map needs gradients.
+    @torch.enable_grad()
     def loss(vector):
         theta = torch.from_numpy(vector).requires_grad_(True)
         a = theta.view(features.shape[1], len(basis))

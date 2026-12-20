@@ -3683,3 +3683,2083 @@ Val из 31 пары и закрытый test из 50 пар не меняютс
 ## 2026-12-20 03:53 · №27–36 · IJCAI 2027
 
 Десять заданий руководителя и обзор публикаций в docs/IJCAI_2027.md и docs/RELATED_WORK.md. №27–32 пересчитаны по решениям №25 и №24 на train 55/110/220. F18, разведка. На 110 парах на новых типах pair 81,5%, LoRA 90%, 15 из 17 решений чистого разрыва на рейтинге. Идеальный выбор из пяти экспертов на ветку 89%. Дополнительные прогоны №30–32 и №33–36 подготовлены, проверены на mock. Дальше №33 с однофакторными парами. Модели для новых прогонов не запускались, test закрыт.
+
+---
+
+## 2026-12-20 05:05 · прогон `20261220-041655_ijcai-33-Qwen3-1.7B-110-3301_64494b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/33_causality.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6`
+
+**Зачем:** №33 · Qwen3-1.7B. Фиксированные карты, без подбора и без открытия test. Перенос 3301.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'strong_prompt', 'explicit_state', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 3301
+
+**⚠ Флаги протокола:**
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, single_field (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.005 | 0.000 | 0.000 | — |  | — | — | 860 | 10.000 | 339.200 |
+| linmap@original | 0.585 | 0.240 | 0.540 | 0.580 | [+0.527, +0.632] | 232.000 | 0.000 | 860 | 10.000 | 348.600 |
+| linmap@pair | 0.652 | 0.350 | 0.620 | 0.647 | [+0.595, +0.700] | 259.000 | 0.000 | 860 | 10.000 | 351.400 |
+| linmap@constant | 0.005 | 0.000 | 0.000 | 0.000 | [-0.010, +0.010] | 2.000 | 2.000 | 860 | 10.000 | 352.600 |
+| linmap@reverse | 0.000 | 0.000 | 0.000 | -0.005 | [-0.013, +0.000] | 0.000 | 2.000 | 860 | 10.000 | 366.500 |
+| linmap@shuffled | 0.147 | 0.010 | 0.130 | 0.142 | [+0.105, +0.185] | 57.000 | 0.000 | 860 | 10.000 | 363.400 |
+| explicit_state | 0.700 | 0.530 | 0.680 | 0.695 | [+0.637, +0.750] | 278.000 | 0.000 | 2020 | 11.000 | 4810.000 |
+| strong_prompt | 0.000 | 0.000 | 0.000 | -0.005 | [-0.013, +0.000] | 0.000 | 2.000 | 914 | 10.000 | 358.500 |
+| lora | 0.860 | 0.750 | 0.840 | 0.855 | [+0.812, +0.895] | 342.000 | 0.000 | 860 | 10.000 | 367.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №33, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:09 · прогон `20261220-050536_ijcai-35-Qwen3-1.7B-train351-55-3501_150161`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train351. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 312.600 |
+| linmap@original | 0.738 | 0.387 | 0.889 | 0.163 | [+0.062, +0.275] | 22.000 | 9.000 | 840 | 10.000 | 320.100 |
+| linmap@pair | 0.750 | 0.419 | 0.889 | 0.175 | [+0.075, +0.287] | 22.000 | 8.000 | 840 | 10.000 | 319.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 322.100 |
+| linmap@original | 0.725 | 0.385 | 0.714 | 0.225 | [+0.138, +0.325] | 19.000 | 1.000 | 868 | 10.000 | 326.700 |
+| linmap@pair | 0.725 | 0.385 | 0.714 | 0.225 | [+0.138, +0.325] | 19.000 | 1.000 | 868 | 10.000 | 323.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:13 · прогон `20261220-050908_ijcai-35-Qwen3-1.7B-train351-110-3501_fbca71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train351. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 313.900 |
+| linmap@original | 0.812 | 0.516 | 1.000 | 0.237 | [+0.125, +0.362] | 26.000 | 7.000 | 840 | 10.000 | 320.800 |
+| linmap@pair | 0.787 | 0.516 | 0.889 | 0.212 | [+0.100, +0.325] | 24.000 | 7.000 | 840 | 10.000 | 320.300 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 321.700 |
+| linmap@original | 0.700 | 0.423 | 0.714 | 0.200 | [+0.100, +0.312] | 19.000 | 3.000 | 868 | 10.000 | 330.400 |
+| linmap@pair | 0.700 | 0.308 | 0.714 | 0.200 | [+0.100, +0.312] | 21.000 | 5.000 | 868 | 10.000 | 327.400 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:17 · прогон `20261220-051306_ijcai-35-Qwen3-1.7B-train351-220-3501_f6ebe3`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train351. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 318.700 |
+| linmap@original | 0.812 | 0.516 | 1.000 | 0.237 | [+0.125, +0.350] | 25.000 | 6.000 | 840 | 10.000 | 318.900 |
+| linmap@pair | 0.787 | 0.484 | 0.889 | 0.212 | [+0.100, +0.325] | 24.000 | 7.000 | 840 | 10.000 | 326.800 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 354.500 |
+| linmap@original | 0.838 | 0.692 | 0.714 | 0.338 | [+0.212, +0.463] | 29.000 | 2.000 | 868 | 10.000 | 358.300 |
+| linmap@pair | 0.825 | 0.654 | 0.786 | 0.325 | [+0.200, +0.450] | 28.000 | 2.000 | 868 | 10.000 | 355.500 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:21 · прогон `20261220-051755_ijcai-35-Qwen3-1.7B-train351-55-3502_da89d1`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train351. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 315.200 |
+| linmap@original | 0.800 | 0.600 | 0.733 | 0.200 | [+0.087, +0.312] | 22.000 | 6.000 | 850 | 10.000 | 321.500 |
+| linmap@pair | 0.812 | 0.640 | 0.733 | 0.212 | [+0.100, +0.338] | 23.000 | 6.000 | 850 | 10.000 | 318.700 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 316.600 |
+| linmap@original | 0.738 | 0.423 | 0.786 | 0.188 | [+0.087, +0.300] | 16.000 | 1.000 | 865 | 10.000 | 327.400 |
+| linmap@pair | 0.775 | 0.500 | 0.786 | 0.225 | [+0.125, +0.338] | 18.000 | 0.000 | 865 | 10.000 | 323.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:25 · прогон `20261220-052130_ijcai-35-Qwen3-1.7B-train351-110-3502_c9f4c6`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train351. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 330.900 |
+| linmap@original | 0.762 | 0.480 | 0.800 | 0.163 | [+0.062, +0.275] | 22.000 | 9.000 | 850 | 10.000 | 315.300 |
+| linmap@pair | 0.787 | 0.520 | 0.733 | 0.188 | [+0.075, +0.300] | 24.000 | 9.000 | 850 | 10.000 | 307.400 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 303.600 |
+| linmap@original | 0.762 | 0.423 | 0.857 | 0.212 | [+0.100, +0.325] | 20.000 | 3.000 | 865 | 10.000 | 308.800 |
+| linmap@pair | 0.750 | 0.385 | 0.857 | 0.200 | [+0.087, +0.325] | 20.000 | 4.000 | 865 | 10.000 | 322.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:29 · прогон `20261220-052523_ijcai-35-Qwen3-1.7B-train351-220-3502_a5ddeb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train351. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 303.000 |
+| linmap@original | 0.775 | 0.480 | 0.867 | 0.175 | [+0.075, +0.287] | 22.000 | 8.000 | 850 | 10.000 | 307.800 |
+| linmap@pair | 0.775 | 0.480 | 0.867 | 0.175 | [+0.075, +0.287] | 22.000 | 8.000 | 850 | 10.000 | 308.300 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 306.000 |
+| linmap@original | 0.825 | 0.538 | 0.929 | 0.275 | [+0.150, +0.400] | 24.000 | 2.000 | 865 | 10.000 | 311.900 |
+| linmap@pair | 0.825 | 0.577 | 0.929 | 0.275 | [+0.150, +0.412] | 24.000 | 2.000 | 865 | 10.000 | 313.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:33 · прогон `20261220-052957_ijcai-35-Qwen3-1.7B-train352-55-3501_150161`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train352. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 303.200 |
+| linmap@original | 0.787 | 0.581 | 0.667 | 0.212 | [+0.113, +0.312] | 20.000 | 3.000 | 840 | 10.000 | 310.700 |
+| linmap@pair | 0.775 | 0.548 | 0.778 | 0.200 | [+0.087, +0.325] | 19.000 | 3.000 | 840 | 10.000 | 314.700 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 318.200 |
+| linmap@original | 0.700 | 0.385 | 0.714 | 0.200 | [+0.113, +0.300] | 17.000 | 1.000 | 868 | 10.000 | 321.400 |
+| linmap@pair | 0.700 | 0.346 | 0.714 | 0.200 | [+0.113, +0.300] | 18.000 | 2.000 | 868 | 10.000 | 320.500 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:37 · прогон `20261220-053320_ijcai-35-Qwen3-1.7B-train352-110-3501_fbca71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train352. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 307.400 |
+| linmap@original | 0.787 | 0.516 | 0.889 | 0.212 | [+0.087, +0.338] | 23.000 | 6.000 | 840 | 10.000 | 313.900 |
+| linmap@pair | 0.775 | 0.516 | 0.778 | 0.200 | [+0.075, +0.325] | 23.000 | 7.000 | 840 | 10.000 | 313.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 313.500 |
+| linmap@original | 0.863 | 0.731 | 0.786 | 0.362 | [+0.250, +0.475] | 29.000 | 0.000 | 868 | 10.000 | 317.900 |
+| linmap@pair | 0.838 | 0.654 | 0.786 | 0.338 | [+0.237, +0.450] | 27.000 | 0.000 | 868 | 10.000 | 319.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:41 · прогон `20261220-053711_ijcai-35-Qwen3-1.7B-train352-220-3501_f6ebe3`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train352. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 307.900 |
+| linmap@original | 0.775 | 0.484 | 0.889 | 0.200 | [+0.100, +0.312] | 24.000 | 8.000 | 840 | 10.000 | 315.000 |
+| linmap@pair | 0.775 | 0.484 | 0.889 | 0.200 | [+0.087, +0.312] | 24.000 | 8.000 | 840 | 10.000 | 315.900 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 316.600 |
+| linmap@original | 0.838 | 0.692 | 0.714 | 0.338 | [+0.225, +0.450] | 28.000 | 1.000 | 868 | 10.000 | 321.000 |
+| linmap@pair | 0.812 | 0.615 | 0.714 | 0.312 | [+0.200, +0.425] | 25.000 | 0.000 | 868 | 10.000 | 321.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:45 · прогон `20261220-054141_ijcai-35-Qwen3-1.7B-train352-55-3502_da89d1`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train352. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 311.300 |
+| linmap@original | 0.887 | 0.760 | 0.867 | 0.287 | [+0.175, +0.400] | 23.000 | 0.000 | 850 | 10.000 | 314.900 |
+| linmap@pair | 0.850 | 0.760 | 0.800 | 0.250 | [+0.150, +0.362] | 20.000 | 0.000 | 850 | 10.000 | 314.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 316.000 |
+| linmap@original | 0.750 | 0.500 | 0.714 | 0.200 | [+0.113, +0.300] | 17.000 | 1.000 | 865 | 10.000 | 316.400 |
+| linmap@pair | 0.762 | 0.577 | 0.643 | 0.212 | [+0.100, +0.325] | 18.000 | 1.000 | 865 | 10.000 | 317.000 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:48 · прогон `20261220-054508_ijcai-35-Qwen3-1.7B-train352-110-3502_c9f4c6`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train352. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 309.900 |
+| linmap@original | 0.750 | 0.520 | 0.733 | 0.150 | [+0.037, +0.275] | 23.000 | 11.000 | 850 | 10.000 | 314.100 |
+| linmap@pair | 0.812 | 0.640 | 0.800 | 0.212 | [+0.113, +0.325] | 23.000 | 6.000 | 850 | 10.000 | 314.000 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 316.400 |
+| linmap@original | 0.800 | 0.462 | 0.929 | 0.250 | [+0.138, +0.362] | 23.000 | 3.000 | 865 | 10.000 | 317.900 |
+| linmap@pair | 0.825 | 0.538 | 0.929 | 0.275 | [+0.163, +0.388] | 25.000 | 3.000 | 865 | 10.000 | 318.800 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:53 · прогон `20261220-054857_ijcai-35-Qwen3-1.7B-train352-220-3502_a5ddeb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train352. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 310.400 |
+| linmap@original | 0.762 | 0.560 | 0.667 | 0.163 | [+0.050, +0.275] | 23.000 | 10.000 | 850 | 10.000 | 314.100 |
+| linmap@pair | 0.750 | 0.480 | 0.733 | 0.150 | [+0.025, +0.275] | 25.000 | 13.000 | 850 | 10.000 | 314.100 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 316.000 |
+| linmap@original | 0.800 | 0.500 | 0.929 | 0.250 | [+0.125, +0.375] | 22.000 | 2.000 | 865 | 10.000 | 318.100 |
+| linmap@pair | 0.838 | 0.615 | 0.857 | 0.287 | [+0.163, +0.412] | 24.000 | 1.000 | 865 | 10.000 | 315.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 05:56 · прогон `20261220-055328_ijcai-35-Qwen3-1.7B-train353-55-3501_150161`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train353. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 308.900 |
+| linmap@original | 0.775 | 0.484 | 0.889 | 0.200 | [+0.087, +0.312] | 24.000 | 8.000 | 840 | 10.000 | 313.500 |
+| linmap@pair | 0.800 | 0.484 | 1.000 | 0.225 | [+0.113, +0.350] | 26.000 | 8.000 | 840 | 10.000 | 313.400 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 315.000 |
+| linmap@original | 0.700 | 0.462 | 0.643 | 0.200 | [+0.113, +0.300] | 16.000 | 0.000 | 868 | 10.000 | 317.400 |
+| linmap@pair | 0.688 | 0.385 | 0.643 | 0.188 | [+0.100, +0.275] | 15.000 | 0.000 | 868 | 10.000 | 318.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 06:00 · прогон `20261220-055655_ijcai-35-Qwen3-1.7B-train353-110-3501_fbca71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train353. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 309.000 |
+| linmap@original | 0.787 | 0.516 | 0.889 | 0.212 | [+0.113, +0.325] | 23.000 | 6.000 | 840 | 10.000 | 312.300 |
+| linmap@pair | 0.762 | 0.452 | 0.889 | 0.188 | [+0.075, +0.300] | 22.000 | 7.000 | 840 | 10.000 | 313.300 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 316.000 |
+| linmap@original | 0.825 | 0.692 | 0.714 | 0.325 | [+0.212, +0.438] | 27.000 | 1.000 | 868 | 10.000 | 319.400 |
+| linmap@pair | 0.850 | 0.769 | 0.714 | 0.350 | [+0.225, +0.475] | 29.000 | 1.000 | 868 | 10.000 | 318.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 06:05 · прогон `20261220-060040_ijcai-35-Qwen3-1.7B-train353-220-3501_f6ebe3`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train353. Фиксированные карты, без подбора и без открытия test. Перенос 3501.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3501
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.575 | 0.290 | 0.667 | — |  | — | — | 840 | 10.000 | 307.900 |
+| linmap@original | 0.725 | 0.355 | 0.889 | 0.150 | [+0.037, +0.263] | 20.000 | 8.000 | 840 | 10.000 | 313.200 |
+| linmap@pair | 0.750 | 0.419 | 0.889 | 0.175 | [+0.062, +0.300] | 22.000 | 8.000 | 840 | 10.000 | 313.100 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.192 | 0.429 | — |  | — | — | 868 | 10.000 | 316.300 |
+| linmap@original | 0.800 | 0.577 | 0.714 | 0.300 | [+0.188, +0.425] | 24.000 | 0.000 | 868 | 10.000 | 319.300 |
+| linmap@pair | 0.787 | 0.500 | 0.786 | 0.287 | [+0.175, +0.412] | 23.000 | 0.000 | 868 | 10.000 | 319.600 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 06:08 · прогон `20261220-060508_ijcai-35-Qwen3-1.7B-train353-55-3502_da89d1`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train353. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 310.300 |
+| linmap@original | 0.750 | 0.440 | 0.800 | 0.150 | [+0.037, +0.275] | 22.000 | 10.000 | 850 | 10.000 | 314.000 |
+| linmap@pair | 0.775 | 0.440 | 0.867 | 0.175 | [+0.050, +0.300] | 24.000 | 10.000 | 850 | 10.000 | 314.100 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 311.400 |
+| linmap@original | 0.662 | 0.269 | 0.714 | 0.113 | [+0.025, +0.212] | 12.000 | 3.000 | 865 | 10.000 | 319.100 |
+| linmap@pair | 0.688 | 0.308 | 0.786 | 0.138 | [+0.037, +0.250] | 14.000 | 3.000 | 865 | 10.000 | 320.000 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 06:12 · прогон `20261220-060836_ijcai-35-Qwen3-1.7B-train353-110-3502_c9f4c6`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train353. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 310.000 |
+| linmap@original | 0.762 | 0.520 | 0.733 | 0.163 | [+0.037, +0.287] | 23.000 | 10.000 | 850 | 10.000 | 315.100 |
+| linmap@pair | 0.825 | 0.680 | 0.800 | 0.225 | [+0.100, +0.350] | 25.000 | 7.000 | 850 | 10.000 | 315.000 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 316.100 |
+| linmap@original | 0.800 | 0.538 | 0.786 | 0.250 | [+0.138, +0.375] | 21.000 | 1.000 | 865 | 10.000 | 319.700 |
+| linmap@pair | 0.787 | 0.538 | 0.786 | 0.237 | [+0.113, +0.363] | 21.000 | 2.000 | 865 | 10.000 | 319.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 06:16 · прогон `20261220-061225_ijcai-35-Qwen3-1.7B-train353-220-3502_a5ddeb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/35_stability.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №35 · Qwen3-1.7B-train353. Фиксированные карты, без подбора и без открытия test. Перенос 3502.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 80; `transfer.seed` = 3502
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.600 | 0.280 | 0.600 | — |  | — | — | 850 | 10.000 | 309.400 |
+| linmap@original | 0.725 | 0.400 | 0.733 | 0.125 | [+0.000, +0.250] | 23.000 | 13.000 | 850 | 10.000 | 315.300 |
+| linmap@pair | 0.762 | 0.520 | 0.733 | 0.163 | [+0.025, +0.300] | 24.000 | 11.000 | 850 | 10.000 | 315.100 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.550 | 0.269 | 0.500 | — |  | — | — | 865 | 10.000 | 312.900 |
+| linmap@original | 0.800 | 0.500 | 0.857 | 0.250 | [+0.138, +0.375] | 20.000 | 0.000 | 865 | 10.000 | 317.100 |
+| linmap@pair | 0.800 | 0.538 | 0.857 | 0.250 | [+0.138, +0.375] | 21.000 | 1.000 | 865 | 10.000 | 320.400 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №35, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 06:17 · прогон `20261220-061701_ijcai-36-baseline-55-3601_f0b869`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/36_cost.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №36 · baseline. Фиксированные карты, без подбора и без открытия test. Перенос 3601.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 48; `transfer.seed` = 3601
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.646 | 0.263 | 0.800 | — |  | — | — | 851 | 10.000 | 298.700 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.562 | 0.176 | 0.714 | — |  | — | — | 879 | 10.000 | 310.600 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Изолированный замер №36. Ресурсы и время в cost.json.
+
+**Следующий шаг:** Сравнить одинаковые наборы запросов в отдельных процессах.
+
+---
+
+## 2026-12-20 06:18 · прогон `20261220-061745_ijcai-36-original-55-3601_7e3f06`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/36_cost.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №36 · original. Фиксированные карты, без подбора и без открытия test. Перенос 3601.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 48; `transfer.seed` = 3601
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| original | 0.771 | 0.632 | 0.400 | — |  | — | — | 851 | 10.000 | 311.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| original | 0.646 | 0.412 | 0.571 | — |  | — | — | 879 | 10.000 | 317.600 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Изолированный замер №36. Ресурсы и время в cost.json.
+
+**Следующий шаг:** Сравнить одинаковые наборы запросов в отдельных процессах.
+
+---
+
+## 2026-12-20 06:19 · прогон `20261220-061849_ijcai-36-pair-55-3601_7e3f06`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/36_cost.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №36 · pair. Фиксированные карты, без подбора и без открытия test. Перенос 3601.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 48; `transfer.seed` = 3601
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| pair | 0.771 | 0.579 | 0.600 | — |  | — | — | 851 | 10.000 | 312.700 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| pair | 0.667 | 0.471 | 0.571 | — |  | — | — | 879 | 10.000 | 318.800 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Изолированный замер №36. Ресурсы и время в cost.json.
+
+**Следующий шаг:** Сравнить одинаковые наборы запросов в отдельных процессах.
+
+---
+
+## 2026-12-20 06:31 · прогон `20261220-061954_ijcai-36-lora-55-3601_96628e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/36_cost.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №36 · lora. Фиксированные карты, без подбора и без открытия test. Перенос 3601.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 48; `transfer.seed` = 3601
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| lora | 0.938 | 0.842 | 1.000 | — |  | — | — | 851 | 10.000 | 324.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| lora | 0.812 | 0.765 | 0.571 | — |  | — | — | 879 | 10.000 | 330.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Изолированный замер №36. Ресурсы и время в cost.json.
+
+**Следующий шаг:** Сравнить одинаковые наборы запросов в отдельных процессах.
+
+---
+
+## 2026-12-20 06:38 · прогон `20261220-063155_ijcai-36-explicit_state-55-3601_432944`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/36_cost.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №36 · explicit_state. Фиксированные карты, без подбора и без открытия test. Перенос 3601.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['explicit_state']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 48; `transfer.seed` = 3601
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| explicit_state | 0.750 | 0.421 | 1.000 | — |  | — | — | 2002 | 11.000 | 4322.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| explicit_state | 0.938 | 0.882 | 0.857 | — |  | — | — | 2067 | 11.000 | 4482.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Изолированный замер №36. Ресурсы и время в cost.json.
+
+**Следующий шаг:** Сравнить одинаковые наборы запросов в отдельных процессах.
+
+---
+
+## 2026-12-20 06:52 · прогон `20261220-063855_ijcai-30-fixed-110-3032_0275fb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/30_moe.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №30 · fixed. Фиксированные карты, без подбора и без открытия test. Перенос 3032.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.0]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 3032
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.630 | 0.297 | 0.538 | — |  | — | — | 860 | 10.000 | 318.300 |
+| linmap@ridge | 0.795 | 0.595 | 0.731 | 0.165 | [+0.100, +0.230] | 41.000 | 8.000 | 860 | 10.000 | 321.000 |
+| linmap@moe4 | 0.790 | 0.595 | 0.731 | 0.160 | [+0.095, +0.230] | 41.000 | 9.000 | 860 | 10.000 | 320.800 |
+| linmap@uniform4 | 0.790 | 0.595 | 0.731 | 0.160 | [+0.095, +0.230] | 41.000 | 9.000 | 860 | 10.000 | 321.100 |
+| linmap@hard4 | 0.795 | 0.608 | 0.731 | 0.165 | [+0.100, +0.235] | 42.000 | 9.000 | 860 | 10.000 | 321.000 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.410 | 0.071 | 0.400 | — |  | — | — | 855 | 10.000 | 319.500 |
+| linmap@ridge | 0.680 | 0.429 | 0.600 | 0.270 | [+0.200, +0.345] | 56.000 | 2.000 | 855 | 10.000 | 322.500 |
+| linmap@moe4 | 0.675 | 0.429 | 0.600 | 0.265 | [+0.195, +0.340] | 55.000 | 2.000 | 855 | 10.000 | 322.900 |
+| linmap@uniform4 | 0.675 | 0.429 | 0.600 | 0.265 | [+0.195, +0.340] | 55.000 | 2.000 | 855 | 10.000 | 322.600 |
+| linmap@hard4 | 0.645 | 0.400 | 0.600 | 0.235 | [+0.165, +0.310] | 49.000 | 2.000 | 855 | 10.000 | 322.700 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №30, фиксированный контроль ridge. Результаты в extension.csv.
+
+**Следующий шаг:** Сравнить на общих задачах, не выбирать гиперпараметры на переносе.
+
+---
+
+## 2026-12-20 07:05 · прогон `20261220-065235_ijcai-31-fixed-110-3032_0275fb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/31_knn.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №31 · fixed. Фиксированные карты, без подбора и без открытия test. Перенос 3032.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.0]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 3032
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.630 | 0.297 | 0.538 | — |  | — | — | 860 | 10.000 | 318.700 |
+| linmap@ridge | 0.795 | 0.595 | 0.731 | 0.165 | [+0.100, +0.230] | 41.000 | 8.000 | 860 | 10.000 | 320.900 |
+| linmap@knn5 | 0.780 | 0.554 | 0.692 | 0.150 | [+0.075, +0.220] | 50.000 | 20.000 | 860 | 10.000 | 320.700 |
+| linmap@knn15 | 0.760 | 0.486 | 0.769 | 0.130 | [+0.065, +0.200] | 41.000 | 15.000 | 860 | 10.000 | 313.000 |
+| linmap@local_ridge | 0.805 | 0.568 | 0.769 | 0.175 | [+0.095, +0.255] | 59.000 | 24.000 | 860 | 10.000 | 313.000 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.410 | 0.071 | 0.400 | — |  | — | — | 855 | 10.000 | 311.000 |
+| linmap@ridge | 0.680 | 0.429 | 0.600 | 0.270 | [+0.200, +0.345] | 56.000 | 2.000 | 855 | 10.000 | 314.300 |
+| linmap@knn5 | 0.540 | 0.271 | 0.367 | 0.130 | [+0.080, +0.185] | 30.000 | 4.000 | 855 | 10.000 | 314.400 |
+| linmap@knn15 | 0.545 | 0.286 | 0.367 | 0.135 | [+0.080, +0.195] | 32.000 | 5.000 | 855 | 10.000 | 314.200 |
+| linmap@local_ridge | 0.555 | 0.286 | 0.367 | 0.145 | [+0.075, +0.215] | 44.000 | 15.000 | 855 | 10.000 | 314.300 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №31, фиксированный контроль ridge. Результаты в extension.csv.
+
+**Следующий шаг:** Сравнить на общих задачах, не выбирать гиперпараметры на переносе.
+
+---
+
+## 2026-12-20 09:51 · прогон `20261220-070601_ijcai-32-fixed-110-3032_0275fb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/32_kernels.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №32 · fixed. Фиксированные карты, без подбора и без открытия test. Перенос 3032.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.0]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 3032
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.630 | 0.297 | 0.538 | — |  | — | — | 860 | 10.000 | 294.500 |
+| linmap@ridge | 0.795 | 0.595 | 0.731 | 0.165 | [+0.100, +0.230] | 41.000 | 8.000 | 860 | 10.000 | 297.600 |
+| linmap@krr1 | 0.820 | 0.676 | 0.769 | 0.190 | [+0.115, +0.260] | 51.000 | 13.000 | 860 | 10.000 | 297.500 |
+| linmap@krr2 | 0.825 | 0.649 | 0.769 | 0.195 | [+0.120, +0.265] | 56.000 | 17.000 | 860 | 10.000 | 296.600 |
+| linmap@laplace | 0.835 | 0.649 | 0.846 | 0.205 | [+0.130, +0.280] | 54.000 | 13.000 | 860 | 10.000 | 296.600 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.410 | 0.071 | 0.400 | — |  | — | — | 855 | 10.000 | 295.400 |
+| linmap@ridge | 0.680 | 0.429 | 0.600 | 0.270 | [+0.200, +0.345] | 56.000 | 2.000 | 855 | 10.000 | 299.100 |
+| linmap@krr1 | 0.565 | 0.329 | 0.433 | 0.155 | [+0.095, +0.215] | 35.000 | 4.000 | 855 | 10.000 | 298.400 |
+| linmap@krr2 | 0.530 | 0.229 | 0.400 | 0.120 | [+0.065, +0.180] | 31.000 | 7.000 | 855 | 10.000 | 298.100 |
+| linmap@laplace | 0.560 | 0.314 | 0.433 | 0.150 | [+0.090, +0.210] | 34.000 | 4.000 | 855 | 10.000 | 298.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №32, фиксированный контроль ridge. Результаты в extension.csv.
+
+**Следующий шаг:** Сравнить на общих задачах, не выбирать гиперпараметры на переносе.
+
+---
+
+## 2026-12-20 13:34 · прогон `20261220-095153_ijcai-34-Qwen3-1.7B-110-3401_d3fb83`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/34_transfer.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №34 · Qwen3-1.7B. Фиксированные карты, без подбора и без открытия test. Перенос 3401.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'strong_prompt', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 48; `transfer.seed` = 3401
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.583 | 0.263 | 0.600 | — |  | — | — | 0.542 | — | 832 | 10.000 | 294.700 |
+| linmap@original | 0.833 | 0.579 | 1.000 | 0.250 | [+0.125, +0.396] | 14.000 | 2.000 | 0.625 | 0.083 | 832 | 10.000 | 296.500 |
+| linmap@pair | 0.833 | 0.579 | 1.000 | 0.250 | [+0.125, +0.396] | 13.000 | 1.000 | 0.625 | 0.083 | 832 | 10.000 | 296.900 |
+| strong_prompt | 0.583 | 0.158 | 0.800 | 0.000 | [-0.083, +0.104] | 2.000 | 2.000 | 0.500 | -0.042 | 886 | 10.000 | 298.900 |
+| lora | 1.000 | 1.000 | 1.000 | 0.417 | [+0.271, +0.562] | 20.000 | 0.000 | 0.938 | 0.396 | 832 | 10.000 | 305.700 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.458 | 0.100 | 0.250 | — |  | — | — | 0.375 | — | 847 | 10.000 | 295.600 |
+| linmap@original | 0.708 | 0.450 | 0.500 | 0.250 | [+0.125, +0.396] | 13.000 | 1.000 | 0.458 | 0.083 | 847 | 10.000 | 298.300 |
+| linmap@pair | 0.708 | 0.400 | 0.500 | 0.250 | [+0.125, +0.375] | 13.000 | 1.000 | 0.458 | 0.083 | 847 | 10.000 | 298.900 |
+| strong_prompt | 0.438 | 0.100 | 0.250 | -0.021 | [-0.062, +0.000] | 0.000 | 1.000 | 0.417 | 0.042 | 901 | 10.000 | 299.700 |
+| lora | 0.854 | 0.650 | 1.000 | 0.396 | [+0.250, +0.542] | 20.000 | 1.000 | 0.833 | 0.458 | 847 | 10.000 | 430.900 |
+
+**Перенос, compound (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | — | 869 | 10.000 | 479.900 |
+| linmap@original | 0.625 | 0.333 | 0.500 | 0.625 | [+0.479, +0.771] | 30.000 | 0.000 | 0.604 | 0.604 | 869 | 10.000 | 473.700 |
+| linmap@pair | 0.542 | 0.083 | 0.500 | 0.542 | [+0.396, +0.688] | 26.000 | 0.000 | 0.542 | 0.542 | 869 | 10.000 | 477.100 |
+| strong_prompt | 0.000 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.000 | 0.000 | 923 | 10.000 | 477.700 |
+| lora | 0.708 | 0.417 | 0.667 | 0.708 | [+0.562, +0.833] | 34.000 | 0.000 | 0.708 | 0.708 | 869 | 10.000 | 530.600 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №34, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 14:04 · прогон `20261220-133428_ijcai-34-Qwen2.5-0.5B-Instruct-110-3401_f2d3e9`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/34_transfer.ipynb · **Модель:** Qwen/Qwen2.5-0.5B-Instruct (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №34 · Qwen2.5-0.5B-Instruct. Фиксированные карты, без подбора и без открытия test. Перенос 3401.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'strong_prompt']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen2.5-0.5B-Instruct'; `transfer.n_tasks` = 48; `transfer.seed` = 3401
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.312 | 0.000 | 0.200 | — |  | — | — | 0.312 | — | 835 | 10.000 | 118.600 |
+| linmap@original | 0.083 | 0.000 | 0.000 | -0.229 | [-0.354, -0.125] | 0.000 | 11.000 | 0.083 | -0.229 | 835 | 10.000 | 117.400 |
+| linmap@pair | 0.083 | 0.000 | 0.000 | -0.229 | [-0.354, -0.125] | 0.000 | 11.000 | 0.083 | -0.229 | 835 | 10.000 | 94.100 |
+| strong_prompt | 0.271 | 0.000 | 0.200 | -0.042 | [-0.104, +0.000] | 0.000 | 2.000 | 0.271 | -0.042 | 889 | 10.000 | 91.800 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.292 | 0.000 | 0.250 | — |  | — | — | 0.292 | — | 851 | 10.000 | 90.800 |
+| linmap@original | 0.042 | 0.000 | 0.000 | -0.250 | [-0.375, -0.146] | 0.000 | 12.000 | 0.042 | -0.250 | 851 | 10.000 | 94.600 |
+| linmap@pair | 0.021 | 0.000 | 0.000 | -0.271 | [-0.396, -0.167] | 0.000 | 13.000 | 0.021 | -0.271 | 851 | 10.000 | 94.000 |
+| strong_prompt | 0.250 | 0.000 | 0.250 | -0.042 | [-0.104, +0.000] | 0.000 | 2.000 | 0.250 | -0.042 | 905 | 10.000 | 91.000 |
+
+**Перенос, compound (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | — | 870 | 10.000 | 105.000 |
+| linmap@original | 0.000 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.000 | 0.000 | 870 | 10.000 | 108.500 |
+| linmap@pair | 0.000 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.000 | 0.000 | 870 | 10.000 | 108.600 |
+| strong_prompt | 0.000 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.000 | 0.000 | 924 | 10.000 | 105.500 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №34, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 14:51 · прогон `20261220-140457_ijcai-34-Qwen2.5-3B-Instruct-110-3401_a61c2a`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/34_transfer.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** №34 · Qwen2.5-3B-Instruct. Фиксированные карты, без подбора и без открытия test. Перенос 3401.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'strong_prompt']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 48; `transfer.seed` = 3401
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.062 | 0.000 | 0.000 | — |  | — | — | 0.062 | — | 835 | 10.000 | 412.800 |
+| linmap@original | 0.062 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.062 | 0.000 | 835 | 10.000 | 409.500 |
+| linmap@pair | 0.062 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.062 | 0.000 | 835 | 10.000 | 410.700 |
+| strong_prompt | 0.062 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.062 | 0.000 | 889 | 10.000 | 414.900 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.146 | 0.000 | 0.250 | — |  | — | — | 0.146 | — | 851 | 10.000 | 419.800 |
+| linmap@original | 0.167 | 0.000 | 0.250 | 0.021 | [+0.000, +0.062] | 1.000 | 0.000 | 0.167 | 0.021 | 851 | 10.000 | 423.700 |
+| linmap@pair | 0.167 | 0.000 | 0.250 | 0.021 | [+0.000, +0.062] | 1.000 | 0.000 | 0.167 | 0.021 | 851 | 10.000 | 423.900 |
+| strong_prompt | 0.208 | 0.100 | 0.250 | 0.062 | [+0.000, +0.125] | 3.000 | 0.000 | 0.167 | 0.021 | 905 | 10.000 | 623.000 |
+
+**Перенос, compound (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | ep_diff | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | — | 870 | 10.000 | 731.000 |
+| linmap@original | 0.000 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.000 | 0.000 | 870 | 10.000 | 724.900 |
+| linmap@pair | 0.000 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.000 | 0.000 | 870 | 10.000 | 726.600 |
+| strong_prompt | 0.000 | 0.000 | 0.000 | 0.000 | [+0.000, +0.000] | 0.000 | 0.000 | 0.000 | 0.000 | 924 | 10.000 | 721.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка №34, фиксированные методы. Полные метрики в transfer.json.
+
+**Следующий шаг:** Сравнить методы внутри одних задач. Финальный test закрыт.
+
+---
+
+## 2026-12-20 17:56 · прогон `20261220-154812_pair-grid-55_c18d4f`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/26_pair_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** 55 вложенных пар v3. Слой 18, вес парной ошибки (0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0), профили ('shared', 'flat', 'search'), сила 1.5, без маршрута или с KRR {'krr1_a1': 1.0, 'krr1': 1.5}. На 110 парах победитель по val+LOTO в бюджете LoRA55/5 против LoRA55 на новых типах, допуск 5 п.п. Отдельно повтор pair с весом 1.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.0, 1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.select` = 'val+loto'; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 2626
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Результаты (val):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.630 | 0.316 | 0.625 | — |  | — | — | 848 | 10.000 | 300.800 |
+| linmap@original | 0.815 | 0.696 | 0.675 | 0.185 | [+0.126, +0.244] | 56.000 | 12.000 | 848 | 10.000 | 313.800 |
+| linmap@flat | 0.798 | 0.671 | 0.675 | 0.168 | [+0.105, +0.231] | 53.000 | 13.000 | 848 | 10.000 | 313.800 |
+| linmap@search | 0.803 | 0.671 | 0.725 | 0.172 | [+0.113, +0.231] | 54.000 | 13.000 | 848 | 10.000 | 313.300 |
+| linmap@pair_w0p25 | 0.824 | 0.722 | 0.675 | 0.193 | [+0.134, +0.252] | 56.000 | 10.000 | 848 | 10.000 | 315.100 |
+| linmap@pair_w0p25_flat | 0.794 | 0.684 | 0.650 | 0.164 | [+0.101, +0.223] | 52.000 | 13.000 | 848 | 10.000 | 314.100 |
+| linmap@pair_w0p25_search | 0.811 | 0.696 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 314.100 |
+| linmap@pair_w0p5 | 0.828 | 0.734 | 0.675 | 0.197 | [+0.139, +0.256] | 57.000 | 10.000 | 848 | 10.000 | 313.700 |
+| linmap@pair_w0p5_flat | 0.794 | 0.696 | 0.625 | 0.164 | [+0.101, +0.223] | 52.000 | 13.000 | 848 | 10.000 | 313.100 |
+| linmap@pair_w0p5_search | 0.811 | 0.696 | 0.725 | 0.181 | [+0.113, +0.244] | 58.000 | 15.000 | 848 | 10.000 | 310.900 |
+| linmap@pair | 0.832 | 0.734 | 0.725 | 0.202 | [+0.139, +0.265] | 60.000 | 12.000 | 848 | 10.000 | 314.900 |
+| linmap@pair_flat | 0.811 | 0.709 | 0.650 | 0.181 | [+0.113, +0.244] | 56.000 | 13.000 | 848 | 10.000 | 313.100 |
+| linmap@pair_search | 0.803 | 0.709 | 0.650 | 0.172 | [+0.105, +0.235] | 58.000 | 17.000 | 848 | 10.000 | 314.300 |
+| linmap@pair_w2 | 0.828 | 0.747 | 0.725 | 0.197 | [+0.130, +0.265] | 61.000 | 14.000 | 848 | 10.000 | 312.900 |
+| linmap@pair_w2_flat | 0.819 | 0.734 | 0.675 | 0.189 | [+0.122, +0.256] | 59.000 | 14.000 | 848 | 10.000 | 313.400 |
+| linmap@pair_w2_search | 0.803 | 0.709 | 0.650 | 0.172 | [+0.105, +0.235] | 58.000 | 17.000 | 848 | 10.000 | 315.200 |
+| linmap@pair_w4 | 0.819 | 0.722 | 0.725 | 0.189 | [+0.122, +0.256] | 59.000 | 14.000 | 848 | 10.000 | 315.000 |
+| linmap@pair_w4_flat | 0.815 | 0.722 | 0.700 | 0.185 | [+0.113, +0.252] | 59.000 | 15.000 | 848 | 10.000 | 313.200 |
+| linmap@pair_w4_search | 0.807 | 0.709 | 0.725 | 0.176 | [+0.109, +0.239] | 58.000 | 16.000 | 848 | 10.000 | 316.400 |
+| linmap@pair_w8 | 0.794 | 0.646 | 0.700 | 0.164 | [+0.092, +0.231] | 59.000 | 20.000 | 848 | 10.000 | 317.800 |
+| linmap@pair_w8_flat | 0.798 | 0.671 | 0.650 | 0.168 | [+0.101, +0.235] | 58.000 | 18.000 | 848 | 10.000 | 316.400 |
+| linmap@pair_w8_search | 0.790 | 0.671 | 0.675 | 0.160 | [+0.088, +0.227] | 56.000 | 18.000 | 848 | 10.000 | 316.500 |
+| linmap@krr1_a1 | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_original | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_flat | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_search | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_flat | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_search | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w2 | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w2_search | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w4 | 0.769 | 0.595 | 0.700 | 0.139 | [+0.092, +0.189] | 39.000 | 6.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w4_search | 0.773 | 0.608 | 0.700 | 0.143 | [+0.097, +0.193] | 39.000 | 5.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w8 | 0.765 | 0.582 | 0.700 | 0.134 | [+0.084, +0.185] | 39.000 | 7.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.765 | 0.582 | 0.700 | 0.134 | [+0.084, +0.185] | 39.000 | 7.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w8_search | 0.765 | 0.582 | 0.700 | 0.134 | [+0.084, +0.185] | 39.000 | 7.000 | 848 | 10.000 | 317.000 |
+| linmap@krr1 | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.500 |
+| linmap@route_krr1_original | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_flat | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_search | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w0p25 | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w0p25_flat | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w0p25_search | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w0p5 | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w0p5_flat | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w0p5_search | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_flat | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_search | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w2 | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w2_flat | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w2_search | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w4 | 0.794 | 0.646 | 0.700 | 0.164 | [+0.105, +0.223] | 52.000 | 13.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w4_flat | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w4_search | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w8 | 0.790 | 0.633 | 0.700 | 0.160 | [+0.101, +0.218] | 52.000 | 14.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w8_flat | 0.790 | 0.633 | 0.700 | 0.160 | [+0.101, +0.218] | 52.000 | 14.000 | 848 | 10.000 | 306.600 |
+| linmap@route_krr1_pair_w8_search | 0.790 | 0.633 | 0.700 | 0.160 | [+0.101, +0.218] | 52.000 | 14.000 | 848 | 10.000 | 306.600 |
+| linmap@best_control | 0.815 | 0.696 | 0.675 | 0.185 | [+0.126, +0.244] | 56.000 | 12.000 | 848 | 10.000 | 313.800 |
+| linmap@best_pair | 0.828 | 0.734 | 0.675 | 0.197 | [+0.139, +0.256] | 57.000 | 10.000 | 848 | 10.000 | 313.700 |
+| linmap@best_special | 0.807 | 0.709 | 0.725 | 0.176 | [+0.109, +0.239] | 58.000 | 16.000 | 848 | 10.000 | 316.400 |
+| linmap@best_route_control | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@best_route_pair | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@best_route_special | 0.798 | 0.658 | 0.700 | 0.168 | [+0.113, +0.223] | 52.000 | 12.000 | 848 | 10.000 | 306.600 |
+| linmap@budget | 0.828 | 0.734 | 0.675 | 0.197 | [+0.139, +0.256] | 57.000 | 10.000 | 848 | 10.000 | 313.700 |
+| lora | 0.916 | 0.861 | 0.850 | 0.286 | [+0.223, +0.349] | 72.000 | 4.000 | 848 | 10.000 | 322.500 |
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.159 | 0.432 | — |  | — | — | 867 | 10.000 | 312.900 |
+| linmap@original | 0.710 | 0.444 | 0.676 | 0.210 | [+0.130, +0.290] | 54.000 | 12.000 | 867 | 10.000 | 317.100 |
+| linmap@flat | 0.695 | 0.429 | 0.676 | 0.195 | [+0.110, +0.280] | 55.000 | 16.000 | 867 | 10.000 | 336.200 |
+| linmap@search | 0.725 | 0.460 | 0.703 | 0.225 | [+0.145, +0.305] | 59.000 | 14.000 | 867 | 10.000 | 338.400 |
+| linmap@pair_w0p25 | 0.715 | 0.460 | 0.649 | 0.215 | [+0.135, +0.295] | 55.000 | 12.000 | 867 | 10.000 | 318.300 |
+| linmap@pair_w0p25_flat | 0.695 | 0.460 | 0.649 | 0.195 | [+0.105, +0.285] | 57.000 | 18.000 | 867 | 10.000 | 317.300 |
+| linmap@pair_w0p25_search | 0.735 | 0.476 | 0.703 | 0.235 | [+0.155, +0.315] | 60.000 | 13.000 | 867 | 10.000 | 317.400 |
+| linmap@pair_w0p5 | 0.710 | 0.444 | 0.649 | 0.210 | [+0.130, +0.290] | 55.000 | 13.000 | 867 | 10.000 | 317.300 |
+| linmap@pair_w0p5_flat | 0.685 | 0.429 | 0.622 | 0.185 | [+0.095, +0.275] | 57.000 | 20.000 | 867 | 10.000 | 317.600 |
+| linmap@pair_w0p5_search | 0.730 | 0.476 | 0.703 | 0.230 | [+0.150, +0.315] | 61.000 | 15.000 | 867 | 10.000 | 317.300 |
+| linmap@pair | 0.710 | 0.429 | 0.676 | 0.210 | [+0.125, +0.295] | 58.000 | 16.000 | 867 | 10.000 | 317.100 |
+| linmap@pair_flat | 0.680 | 0.444 | 0.595 | 0.180 | [+0.085, +0.275] | 58.000 | 22.000 | 867 | 10.000 | 317.400 |
+| linmap@pair_search | 0.720 | 0.476 | 0.649 | 0.220 | [+0.135, +0.305] | 62.000 | 18.000 | 867 | 10.000 | 317.400 |
+| linmap@pair_w2 | 0.710 | 0.460 | 0.622 | 0.210 | [+0.115, +0.305] | 62.000 | 20.000 | 867 | 10.000 | 317.400 |
+| linmap@pair_w2_flat | 0.655 | 0.429 | 0.541 | 0.155 | [+0.050, +0.255] | 58.000 | 27.000 | 867 | 10.000 | 317.300 |
+| linmap@pair_w2_search | 0.700 | 0.476 | 0.568 | 0.200 | [+0.105, +0.295] | 63.000 | 23.000 | 867 | 10.000 | 317.100 |
+| linmap@pair_w4 | 0.715 | 0.492 | 0.595 | 0.215 | [+0.120, +0.310] | 63.000 | 20.000 | 867 | 10.000 | 317.500 |
+| linmap@pair_w4_flat | 0.665 | 0.460 | 0.486 | 0.165 | [+0.065, +0.260] | 59.000 | 26.000 | 867 | 10.000 | 317.500 |
+| linmap@pair_w4_search | 0.680 | 0.476 | 0.568 | 0.180 | [+0.080, +0.280] | 62.000 | 26.000 | 867 | 10.000 | 316.900 |
+| linmap@pair_w8 | 0.680 | 0.460 | 0.568 | 0.180 | [+0.080, +0.280] | 61.000 | 25.000 | 867 | 10.000 | 317.200 |
+| linmap@pair_w8_flat | 0.650 | 0.444 | 0.514 | 0.150 | [+0.050, +0.245] | 56.000 | 26.000 | 867 | 10.000 | 317.000 |
+| linmap@pair_w8_search | 0.690 | 0.508 | 0.541 | 0.190 | [+0.090, +0.285] | 64.000 | 26.000 | 867 | 10.000 | 316.900 |
+| linmap@krr1_a1 | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_original | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_flat | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_search | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_flat | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_search | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w2 | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w2_search | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w4 | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w4_search | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w8 | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w8_search | 0.685 | 0.381 | 0.622 | 0.185 | [+0.110, +0.260] | 48.000 | 11.000 | 867 | 10.000 | 317.000 |
+| linmap@krr1 | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_original | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_flat | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_search | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w0p25 | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w0p25_flat | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w0p25_search | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w0p5 | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w0p5_flat | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w0p5_search | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_flat | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_search | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w2 | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w2_flat | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w2_search | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w4 | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w4_flat | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w4_search | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w8 | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w8_flat | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w8_search | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@best_control | 0.710 | 0.444 | 0.676 | 0.210 | [+0.130, +0.290] | 54.000 | 12.000 | 867 | 10.000 | 317.100 |
+| linmap@best_pair | 0.710 | 0.444 | 0.649 | 0.210 | [+0.130, +0.290] | 55.000 | 13.000 | 867 | 10.000 | 317.300 |
+| linmap@best_special | 0.680 | 0.476 | 0.568 | 0.180 | [+0.080, +0.280] | 62.000 | 26.000 | 867 | 10.000 | 316.900 |
+| linmap@best_route_control | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@best_route_pair | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@best_route_special | 0.735 | 0.429 | 0.730 | 0.235 | [+0.155, +0.315] | 61.000 | 14.000 | 867 | 10.000 | 316.300 |
+| linmap@budget | 0.710 | 0.444 | 0.649 | 0.210 | [+0.130, +0.290] | 55.000 | 13.000 | 867 | 10.000 | 317.300 |
+| lora | 0.895 | 0.762 | 0.919 | 0.395 | [+0.320, +0.475] | 79.000 | 0.000 | 867 | 10.000 | 324.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.515 | 0.188 | 0.516 | — |  | — | — | 859 | 10.000 | 313.000 |
+| linmap@original | 0.670 | 0.377 | 0.645 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 317.200 |
+| linmap@flat | 0.675 | 0.391 | 0.645 | 0.160 | [+0.105, +0.220] | 36.000 | 4.000 | 859 | 10.000 | 323.100 |
+| linmap@search | 0.665 | 0.406 | 0.581 | 0.150 | [+0.090, +0.210] | 36.000 | 6.000 | 859 | 10.000 | 322.900 |
+| linmap@pair_w0p25 | 0.665 | 0.391 | 0.613 | 0.150 | [+0.095, +0.210] | 34.000 | 4.000 | 859 | 10.000 | 324.100 |
+| linmap@pair_w0p25_flat | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.400 |
+| linmap@pair_w0p25_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 37.000 | 5.000 | 859 | 10.000 | 323.400 |
+| linmap@pair_w0p5 | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.300 |
+| linmap@pair_w0p5_flat | 0.665 | 0.391 | 0.581 | 0.150 | [+0.095, +0.210] | 35.000 | 5.000 | 859 | 10.000 | 322.700 |
+| linmap@pair_w0p5_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 38.000 | 6.000 | 859 | 10.000 | 323.500 |
+| linmap@pair | 0.675 | 0.406 | 0.581 | 0.160 | [+0.100, +0.220] | 37.000 | 5.000 | 859 | 10.000 | 323.600 |
+| linmap@pair_flat | 0.660 | 0.391 | 0.581 | 0.145 | [+0.085, +0.205] | 35.000 | 6.000 | 859 | 10.000 | 323.900 |
+| linmap@pair_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 38.000 | 6.000 | 859 | 10.000 | 323.800 |
+| linmap@pair_w2 | 0.715 | 0.420 | 0.645 | 0.200 | [+0.135, +0.265] | 45.000 | 5.000 | 859 | 10.000 | 323.900 |
+| linmap@pair_w2_flat | 0.695 | 0.449 | 0.581 | 0.180 | [+0.115, +0.245] | 42.000 | 6.000 | 859 | 10.000 | 323.900 |
+| linmap@pair_w2_search | 0.690 | 0.420 | 0.613 | 0.175 | [+0.115, +0.240] | 41.000 | 6.000 | 859 | 10.000 | 324.000 |
+| linmap@pair_w4 | 0.735 | 0.435 | 0.742 | 0.220 | [+0.150, +0.290] | 50.000 | 6.000 | 859 | 10.000 | 324.500 |
+| linmap@pair_w4_flat | 0.730 | 0.464 | 0.677 | 0.215 | [+0.140, +0.290] | 51.000 | 8.000 | 859 | 10.000 | 324.800 |
+| linmap@pair_w4_search | 0.730 | 0.449 | 0.677 | 0.215 | [+0.145, +0.285] | 50.000 | 7.000 | 859 | 10.000 | 325.100 |
+| linmap@pair_w8 | 0.775 | 0.536 | 0.774 | 0.260 | [+0.180, +0.340] | 59.000 | 7.000 | 859 | 10.000 | 320.600 |
+| linmap@pair_w8_flat | 0.745 | 0.464 | 0.774 | 0.230 | [+0.150, +0.315] | 55.000 | 9.000 | 859 | 10.000 | 319.700 |
+| linmap@pair_w8_search | 0.750 | 0.493 | 0.742 | 0.235 | [+0.160, +0.315] | 53.000 | 6.000 | 859 | 10.000 | 330.100 |
+| linmap@krr1_a1 | 0.600 | 0.275 | 0.516 | 0.085 | [+0.030, +0.145] | 27.000 | 10.000 | 859 | 10.000 | 326.900 |
+| linmap@route_krr1_a1_original | 0.670 | 0.377 | 0.645 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 317.200 |
+| linmap@route_krr1_a1_flat | 0.675 | 0.391 | 0.645 | 0.160 | [+0.105, +0.220] | 36.000 | 4.000 | 859 | 10.000 | 323.100 |
+| linmap@route_krr1_a1_search | 0.665 | 0.406 | 0.581 | 0.150 | [+0.090, +0.210] | 36.000 | 6.000 | 859 | 10.000 | 322.900 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.665 | 0.391 | 0.613 | 0.150 | [+0.095, +0.210] | 34.000 | 4.000 | 859 | 10.000 | 324.100 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.400 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 37.000 | 5.000 | 859 | 10.000 | 323.400 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.300 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.665 | 0.391 | 0.581 | 0.150 | [+0.095, +0.210] | 35.000 | 5.000 | 859 | 10.000 | 322.700 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 38.000 | 6.000 | 859 | 10.000 | 323.500 |
+| linmap@route_krr1_a1_pair | 0.675 | 0.406 | 0.581 | 0.160 | [+0.100, +0.220] | 37.000 | 5.000 | 859 | 10.000 | 323.600 |
+| linmap@route_krr1_a1_pair_flat | 0.660 | 0.391 | 0.581 | 0.145 | [+0.085, +0.205] | 35.000 | 6.000 | 859 | 10.000 | 323.900 |
+| linmap@route_krr1_a1_pair_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 38.000 | 6.000 | 859 | 10.000 | 323.800 |
+| linmap@route_krr1_a1_pair_w2 | 0.715 | 0.420 | 0.645 | 0.200 | [+0.135, +0.265] | 45.000 | 5.000 | 859 | 10.000 | 323.900 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.695 | 0.449 | 0.581 | 0.180 | [+0.115, +0.245] | 42.000 | 6.000 | 859 | 10.000 | 323.900 |
+| linmap@route_krr1_a1_pair_w2_search | 0.690 | 0.420 | 0.613 | 0.175 | [+0.115, +0.240] | 41.000 | 6.000 | 859 | 10.000 | 324.000 |
+| linmap@route_krr1_a1_pair_w4 | 0.735 | 0.435 | 0.742 | 0.220 | [+0.150, +0.290] | 50.000 | 6.000 | 859 | 10.000 | 324.500 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.730 | 0.464 | 0.677 | 0.215 | [+0.140, +0.290] | 51.000 | 8.000 | 859 | 10.000 | 324.800 |
+| linmap@route_krr1_a1_pair_w4_search | 0.730 | 0.449 | 0.677 | 0.215 | [+0.145, +0.285] | 50.000 | 7.000 | 859 | 10.000 | 325.100 |
+| linmap@route_krr1_a1_pair_w8 | 0.775 | 0.536 | 0.774 | 0.260 | [+0.180, +0.340] | 59.000 | 7.000 | 859 | 10.000 | 320.600 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.745 | 0.464 | 0.774 | 0.230 | [+0.150, +0.315] | 55.000 | 9.000 | 859 | 10.000 | 319.700 |
+| linmap@route_krr1_a1_pair_w8_search | 0.750 | 0.493 | 0.742 | 0.235 | [+0.160, +0.315] | 53.000 | 6.000 | 859 | 10.000 | 330.100 |
+| linmap@krr1 | 0.585 | 0.275 | 0.516 | 0.070 | [+0.010, +0.130] | 26.000 | 12.000 | 859 | 10.000 | 328.000 |
+| linmap@route_krr1_original | 0.670 | 0.377 | 0.645 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 317.200 |
+| linmap@route_krr1_flat | 0.675 | 0.391 | 0.645 | 0.160 | [+0.105, +0.220] | 36.000 | 4.000 | 859 | 10.000 | 323.100 |
+| linmap@route_krr1_search | 0.665 | 0.406 | 0.581 | 0.150 | [+0.090, +0.210] | 36.000 | 6.000 | 859 | 10.000 | 322.900 |
+| linmap@route_krr1_pair_w0p25 | 0.665 | 0.391 | 0.613 | 0.150 | [+0.095, +0.210] | 34.000 | 4.000 | 859 | 10.000 | 324.100 |
+| linmap@route_krr1_pair_w0p25_flat | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.400 |
+| linmap@route_krr1_pair_w0p25_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 37.000 | 5.000 | 859 | 10.000 | 323.400 |
+| linmap@route_krr1_pair_w0p5 | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.300 |
+| linmap@route_krr1_pair_w0p5_flat | 0.665 | 0.391 | 0.581 | 0.150 | [+0.095, +0.210] | 35.000 | 5.000 | 859 | 10.000 | 322.700 |
+| linmap@route_krr1_pair_w0p5_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 38.000 | 6.000 | 859 | 10.000 | 323.500 |
+| linmap@route_krr1_pair | 0.675 | 0.406 | 0.581 | 0.160 | [+0.100, +0.220] | 37.000 | 5.000 | 859 | 10.000 | 323.600 |
+| linmap@route_krr1_pair_flat | 0.660 | 0.391 | 0.581 | 0.145 | [+0.085, +0.205] | 35.000 | 6.000 | 859 | 10.000 | 323.900 |
+| linmap@route_krr1_pair_search | 0.675 | 0.420 | 0.581 | 0.160 | [+0.100, +0.220] | 38.000 | 6.000 | 859 | 10.000 | 323.800 |
+| linmap@route_krr1_pair_w2 | 0.715 | 0.420 | 0.645 | 0.200 | [+0.135, +0.265] | 45.000 | 5.000 | 859 | 10.000 | 323.900 |
+| linmap@route_krr1_pair_w2_flat | 0.695 | 0.449 | 0.581 | 0.180 | [+0.115, +0.245] | 42.000 | 6.000 | 859 | 10.000 | 323.900 |
+| linmap@route_krr1_pair_w2_search | 0.690 | 0.420 | 0.613 | 0.175 | [+0.115, +0.240] | 41.000 | 6.000 | 859 | 10.000 | 324.000 |
+| linmap@route_krr1_pair_w4 | 0.735 | 0.435 | 0.742 | 0.220 | [+0.150, +0.290] | 50.000 | 6.000 | 859 | 10.000 | 324.500 |
+| linmap@route_krr1_pair_w4_flat | 0.730 | 0.464 | 0.677 | 0.215 | [+0.140, +0.290] | 51.000 | 8.000 | 859 | 10.000 | 324.800 |
+| linmap@route_krr1_pair_w4_search | 0.730 | 0.449 | 0.677 | 0.215 | [+0.145, +0.285] | 50.000 | 7.000 | 859 | 10.000 | 325.100 |
+| linmap@route_krr1_pair_w8 | 0.775 | 0.536 | 0.774 | 0.260 | [+0.180, +0.340] | 59.000 | 7.000 | 859 | 10.000 | 320.600 |
+| linmap@route_krr1_pair_w8_flat | 0.745 | 0.464 | 0.774 | 0.230 | [+0.150, +0.315] | 55.000 | 9.000 | 859 | 10.000 | 319.700 |
+| linmap@route_krr1_pair_w8_search | 0.750 | 0.493 | 0.742 | 0.235 | [+0.160, +0.315] | 53.000 | 6.000 | 859 | 10.000 | 330.100 |
+| linmap@best_control | 0.670 | 0.377 | 0.645 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 317.200 |
+| linmap@best_pair | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.300 |
+| linmap@best_special | 0.730 | 0.449 | 0.677 | 0.215 | [+0.145, +0.285] | 50.000 | 7.000 | 859 | 10.000 | 325.100 |
+| linmap@best_route_control | 0.670 | 0.377 | 0.645 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 317.200 |
+| linmap@best_route_pair | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.300 |
+| linmap@best_route_special | 0.690 | 0.420 | 0.613 | 0.175 | [+0.115, +0.240] | 41.000 | 6.000 | 859 | 10.000 | 324.000 |
+| linmap@budget | 0.670 | 0.391 | 0.613 | 0.155 | [+0.100, +0.215] | 35.000 | 4.000 | 859 | 10.000 | 323.300 |
+| lora | 0.875 | 0.754 | 0.839 | 0.360 | [+0.280, +0.440] | 75.000 | 3.000 | 859 | 10.000 | 325.600 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: ? inconclusive — агент ошибается в 68% меняющих пар, но H1 не подтверждена — нельзя сказать «различает, но не использует»
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка. 55 пар · поиск 61.6 мин · всего 127.9 мин. Валидировано 65 вариантов. /Users/admin/Desktop/steering-tool-feedback/results/pair_grid/20261220-154812_pair-grid-55_c18d4f/summary.csv
+
+**Следующий шаг:** Сравнить перенос выбранных карт с исходной картой и LoRA по обеим группам.
+
+---
+
+## 2026-12-20 20:00 · прогон `20261220-175609_pair-grid-110_f191cd`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/26_pair_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** 110 вложенных пар v3. Слой 18, вес парной ошибки (0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0), профили ('shared', 'flat', 'search'), сила 1.5, без маршрута или с KRR {'krr1_a1': 1.0, 'krr1': 1.5}. На 110 парах победитель по val+LOTO в бюджете LoRA55/5 против LoRA55 на новых типах, допуск 5 п.п. Отдельно повтор pair с весом 1.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.0, 1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.select` = 'val+loto'; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.enabled` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 2626
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Результаты (val):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.630 | 0.316 | 0.625 | — |  | — | — | 848 | 10.000 | 309.300 |
+| linmap@original | 0.790 | 0.671 | 0.700 | 0.160 | [+0.097, +0.223] | 58.000 | 20.000 | 848 | 10.000 | 302.200 |
+| linmap@flat | 0.798 | 0.696 | 0.700 | 0.168 | [+0.101, +0.231] | 59.000 | 19.000 | 848 | 10.000 | 302.600 |
+| linmap@search | 0.807 | 0.658 | 0.750 | 0.176 | [+0.105, +0.244] | 64.000 | 22.000 | 848 | 10.000 | 303.300 |
+| linmap@pair_w0p25 | 0.798 | 0.696 | 0.700 | 0.168 | [+0.105, +0.231] | 57.000 | 17.000 | 848 | 10.000 | 303.600 |
+| linmap@pair_w0p25_flat | 0.794 | 0.684 | 0.700 | 0.164 | [+0.101, +0.227] | 58.000 | 19.000 | 848 | 10.000 | 302.900 |
+| linmap@pair_w0p25_search | 0.803 | 0.684 | 0.700 | 0.172 | [+0.101, +0.239] | 62.000 | 21.000 | 848 | 10.000 | 303.700 |
+| linmap@pair_w0p5 | 0.803 | 0.696 | 0.700 | 0.172 | [+0.109, +0.235] | 57.000 | 16.000 | 848 | 10.000 | 313.400 |
+| linmap@pair_w0p5_flat | 0.807 | 0.709 | 0.700 | 0.176 | [+0.113, +0.239] | 59.000 | 17.000 | 848 | 10.000 | 302.100 |
+| linmap@pair_w0p5_search | 0.794 | 0.684 | 0.675 | 0.164 | [+0.097, +0.231] | 60.000 | 21.000 | 848 | 10.000 | 302.200 |
+| linmap@pair | 0.807 | 0.709 | 0.650 | 0.176 | [+0.113, +0.239] | 57.000 | 15.000 | 848 | 10.000 | 301.800 |
+| linmap@pair_flat | 0.798 | 0.684 | 0.675 | 0.168 | [+0.105, +0.231] | 58.000 | 18.000 | 848 | 10.000 | 307.400 |
+| linmap@pair_search | 0.807 | 0.696 | 0.700 | 0.176 | [+0.109, +0.244] | 61.000 | 19.000 | 848 | 10.000 | 305.200 |
+| linmap@pair_w2 | 0.803 | 0.696 | 0.650 | 0.172 | [+0.109, +0.235] | 56.000 | 15.000 | 848 | 10.000 | 304.400 |
+| linmap@pair_w2_flat | 0.794 | 0.658 | 0.650 | 0.164 | [+0.101, +0.223] | 56.000 | 17.000 | 848 | 10.000 | 303.400 |
+| linmap@pair_w2_search | 0.807 | 0.684 | 0.700 | 0.176 | [+0.113, +0.239] | 59.000 | 17.000 | 848 | 10.000 | 302.000 |
+| linmap@pair_w4 | 0.811 | 0.696 | 0.675 | 0.181 | [+0.118, +0.244] | 57.000 | 14.000 | 848 | 10.000 | 308.900 |
+| linmap@pair_w4_flat | 0.790 | 0.658 | 0.650 | 0.160 | [+0.097, +0.223] | 53.000 | 15.000 | 848 | 10.000 | 303.700 |
+| linmap@pair_w4_search | 0.782 | 0.633 | 0.625 | 0.151 | [+0.088, +0.214] | 55.000 | 19.000 | 848 | 10.000 | 304.600 |
+| linmap@pair_w8 | 0.790 | 0.671 | 0.650 | 0.160 | [+0.092, +0.227] | 54.000 | 16.000 | 848 | 10.000 | 307.500 |
+| linmap@pair_w8_flat | 0.773 | 0.595 | 0.700 | 0.143 | [+0.084, +0.202] | 48.000 | 14.000 | 848 | 10.000 | 302.500 |
+| linmap@pair_w8_search | 0.765 | 0.608 | 0.625 | 0.134 | [+0.071, +0.197] | 52.000 | 20.000 | 848 | 10.000 | 315.800 |
+| linmap@krr1_a1 | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_original | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_flat | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_search | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.400 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_flat | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_search | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w2 | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w2_search | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w4 | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w4_search | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w8 | 0.807 | 0.696 | 0.725 | 0.176 | [+0.113, +0.239] | 56.000 | 14.000 | 848 | 10.000 | 302.300 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.400 |
+| linmap@route_krr1_a1_pair_w8_search | 0.811 | 0.709 | 0.725 | 0.181 | [+0.118, +0.239] | 56.000 | 13.000 | 848 | 10.000 | 302.400 |
+| linmap@krr1 | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_original | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_flat | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_search | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w0p25 | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w0p25_flat | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w0p25_search | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w0p5 | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w0p5_flat | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w0p5_search | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_flat | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_search | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w2 | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w2_flat | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w2_search | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w4 | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w4_flat | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w4_search | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w8 | 0.815 | 0.658 | 0.725 | 0.185 | [+0.113, +0.252] | 71.000 | 27.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w8_flat | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@route_krr1_pair_w8_search | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.300 |
+| linmap@best_control | 0.807 | 0.658 | 0.750 | 0.176 | [+0.105, +0.244] | 64.000 | 22.000 | 848 | 10.000 | 303.300 |
+| linmap@best_pair | 0.803 | 0.696 | 0.650 | 0.172 | [+0.109, +0.235] | 56.000 | 15.000 | 848 | 10.000 | 304.400 |
+| linmap@best_special | 0.807 | 0.696 | 0.700 | 0.176 | [+0.109, +0.244] | 61.000 | 19.000 | 848 | 10.000 | 305.200 |
+| linmap@best_route_control | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@best_route_pair | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@best_route_special | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| linmap@budget | 0.819 | 0.671 | 0.725 | 0.189 | [+0.118, +0.261] | 71.000 | 26.000 | 848 | 10.000 | 312.100 |
+| lora | 0.987 | 0.962 | 1.000 | 0.357 | [+0.294, +0.420] | 87.000 | 2.000 | 848 | 10.000 | 310.600 |
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.159 | 0.432 | — |  | — | — | 867 | 10.000 | 300.800 |
+| linmap@original | 0.765 | 0.556 | 0.730 | 0.265 | [+0.185, +0.345] | 68.000 | 15.000 | 867 | 10.000 | 305.200 |
+| linmap@flat | 0.745 | 0.540 | 0.703 | 0.245 | [+0.160, +0.330] | 66.000 | 17.000 | 867 | 10.000 | 306.900 |
+| linmap@search | 0.745 | 0.556 | 0.649 | 0.245 | [+0.160, +0.330] | 68.000 | 19.000 | 867 | 10.000 | 311.800 |
+| linmap@pair_w0p25 | 0.780 | 0.603 | 0.730 | 0.280 | [+0.195, +0.360] | 71.000 | 15.000 | 867 | 10.000 | 308.900 |
+| linmap@pair_w0p25_flat | 0.750 | 0.540 | 0.703 | 0.250 | [+0.165, +0.335] | 67.000 | 17.000 | 867 | 10.000 | 312.500 |
+| linmap@pair_w0p25_search | 0.740 | 0.540 | 0.649 | 0.240 | [+0.155, +0.325] | 67.000 | 19.000 | 867 | 10.000 | 309.200 |
+| linmap@pair_w0p5 | 0.770 | 0.571 | 0.730 | 0.270 | [+0.185, +0.355] | 68.000 | 14.000 | 867 | 10.000 | 307.900 |
+| linmap@pair_w0p5_flat | 0.750 | 0.540 | 0.676 | 0.250 | [+0.165, +0.335] | 68.000 | 18.000 | 867 | 10.000 | 305.800 |
+| linmap@pair_w0p5_search | 0.730 | 0.508 | 0.649 | 0.230 | [+0.140, +0.315] | 67.000 | 21.000 | 867 | 10.000 | 303.400 |
+| linmap@pair | 0.745 | 0.492 | 0.703 | 0.245 | [+0.155, +0.335] | 68.000 | 19.000 | 867 | 10.000 | 303.700 |
+| linmap@pair_flat | 0.760 | 0.556 | 0.676 | 0.260 | [+0.175, +0.345] | 67.000 | 15.000 | 867 | 10.000 | 304.100 |
+| linmap@pair_search | 0.705 | 0.492 | 0.595 | 0.205 | [+0.110, +0.300] | 67.000 | 26.000 | 867 | 10.000 | 327.300 |
+| linmap@pair_w2 | 0.730 | 0.492 | 0.676 | 0.230 | [+0.135, +0.325] | 68.000 | 22.000 | 867 | 10.000 | 321.500 |
+| linmap@pair_w2_flat | 0.715 | 0.492 | 0.649 | 0.215 | [+0.120, +0.305] | 64.000 | 21.000 | 867 | 10.000 | 305.000 |
+| linmap@pair_w2_search | 0.680 | 0.444 | 0.595 | 0.180 | [+0.080, +0.275] | 64.000 | 28.000 | 867 | 10.000 | 303.400 |
+| linmap@pair_w4 | 0.725 | 0.476 | 0.649 | 0.225 | [+0.125, +0.320] | 69.000 | 24.000 | 867 | 10.000 | 304.700 |
+| linmap@pair_w4_flat | 0.715 | 0.476 | 0.649 | 0.215 | [+0.120, +0.310] | 65.000 | 22.000 | 867 | 10.000 | 305.000 |
+| linmap@pair_w4_search | 0.680 | 0.460 | 0.568 | 0.180 | [+0.080, +0.275] | 62.000 | 26.000 | 867 | 10.000 | 304.900 |
+| linmap@pair_w8 | 0.740 | 0.476 | 0.730 | 0.240 | [+0.145, +0.335] | 69.000 | 21.000 | 867 | 10.000 | 306.700 |
+| linmap@pair_w8_flat | 0.705 | 0.429 | 0.649 | 0.205 | [+0.105, +0.300] | 65.000 | 24.000 | 867 | 10.000 | 307.800 |
+| linmap@pair_w8_search | 0.680 | 0.429 | 0.595 | 0.180 | [+0.085, +0.275] | 61.000 | 25.000 | 867 | 10.000 | 306.600 |
+| linmap@krr1_a1 | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_original | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_flat | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_search | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_flat | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_search | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w2 | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w2_search | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w4 | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w4_search | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w8 | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@route_krr1_a1_pair_w8_search | 0.775 | 0.524 | 0.784 | 0.275 | [+0.195, +0.355] | 68.000 | 13.000 | 867 | 10.000 | 307.000 |
+| linmap@krr1 | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_original | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_flat | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_search | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w0p25 | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w0p25_flat | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w0p25_search | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w0p5 | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w0p5_flat | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w0p5_search | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_flat | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_search | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w2 | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w2_flat | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w2_search | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w4 | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w4_flat | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w4_search | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w8 | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w8_flat | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@route_krr1_pair_w8_search | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@best_control | 0.745 | 0.556 | 0.649 | 0.245 | [+0.160, +0.330] | 68.000 | 19.000 | 867 | 10.000 | 311.800 |
+| linmap@best_pair | 0.730 | 0.492 | 0.676 | 0.230 | [+0.135, +0.325] | 68.000 | 22.000 | 867 | 10.000 | 321.500 |
+| linmap@best_special | 0.705 | 0.492 | 0.595 | 0.205 | [+0.110, +0.300] | 67.000 | 26.000 | 867 | 10.000 | 327.300 |
+| linmap@best_route_control | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@best_route_pair | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@best_route_special | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| linmap@budget | 0.805 | 0.603 | 0.811 | 0.305 | [+0.220, +0.385] | 77.000 | 16.000 | 867 | 10.000 | 307.800 |
+| lora | 0.970 | 0.905 | 1.000 | 0.470 | [+0.395, +0.545] | 95.000 | 1.000 | 867 | 10.000 | 315.100 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.515 | 0.188 | 0.516 | — |  | — | — | 859 | 10.000 | 311.600 |
+| linmap@original | 0.795 | 0.580 | 0.806 | 0.280 | [+0.200, +0.360] | 61.000 | 5.000 | 859 | 10.000 | 309.900 |
+| linmap@flat | 0.800 | 0.594 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 307.600 |
+| linmap@search | 0.770 | 0.536 | 0.742 | 0.255 | [+0.180, +0.335] | 57.000 | 6.000 | 859 | 10.000 | 308.400 |
+| linmap@pair_w0p25 | 0.795 | 0.580 | 0.806 | 0.280 | [+0.200, +0.360] | 61.000 | 5.000 | 859 | 10.000 | 308.600 |
+| linmap@pair_w0p25_flat | 0.800 | 0.594 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 315.900 |
+| linmap@pair_w0p25_search | 0.785 | 0.580 | 0.742 | 0.270 | [+0.195, +0.350] | 60.000 | 6.000 | 859 | 10.000 | 310.100 |
+| linmap@pair_w0p5 | 0.800 | 0.580 | 0.806 | 0.285 | [+0.205, +0.365] | 62.000 | 5.000 | 859 | 10.000 | 309.700 |
+| linmap@pair_w0p5_flat | 0.805 | 0.594 | 0.806 | 0.290 | [+0.210, +0.370] | 64.000 | 6.000 | 859 | 10.000 | 308.700 |
+| linmap@pair_w0p5_search | 0.800 | 0.580 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 309.800 |
+| linmap@pair | 0.815 | 0.623 | 0.806 | 0.300 | [+0.220, +0.380] | 66.000 | 6.000 | 859 | 10.000 | 310.500 |
+| linmap@pair_flat | 0.815 | 0.623 | 0.806 | 0.300 | [+0.220, +0.380] | 66.000 | 6.000 | 859 | 10.000 | 311.100 |
+| linmap@pair_search | 0.825 | 0.652 | 0.806 | 0.310 | [+0.230, +0.395] | 68.000 | 6.000 | 859 | 10.000 | 311.700 |
+| linmap@pair_w2 | 0.820 | 0.623 | 0.839 | 0.305 | [+0.220, +0.390] | 68.000 | 7.000 | 859 | 10.000 | 311.900 |
+| linmap@pair_w2_flat | 0.810 | 0.609 | 0.806 | 0.295 | [+0.215, +0.375] | 65.000 | 6.000 | 859 | 10.000 | 317.600 |
+| linmap@pair_w2_search | 0.830 | 0.667 | 0.806 | 0.315 | [+0.235, +0.395] | 68.000 | 5.000 | 859 | 10.000 | 322.100 |
+| linmap@pair_w4 | 0.815 | 0.623 | 0.806 | 0.300 | [+0.215, +0.385] | 68.000 | 8.000 | 859 | 10.000 | 322.400 |
+| linmap@pair_w4_flat | 0.815 | 0.609 | 0.839 | 0.300 | [+0.215, +0.385] | 67.000 | 7.000 | 859 | 10.000 | 321.900 |
+| linmap@pair_w4_search | 0.825 | 0.652 | 0.806 | 0.310 | [+0.225, +0.395] | 69.000 | 7.000 | 859 | 10.000 | 320.400 |
+| linmap@pair_w8 | 0.770 | 0.522 | 0.742 | 0.255 | [+0.170, +0.340] | 64.000 | 13.000 | 859 | 10.000 | 320.700 |
+| linmap@pair_w8_flat | 0.810 | 0.623 | 0.774 | 0.295 | [+0.210, +0.380] | 68.000 | 9.000 | 859 | 10.000 | 320.400 |
+| linmap@pair_w8_search | 0.810 | 0.623 | 0.806 | 0.295 | [+0.205, +0.385] | 68.000 | 9.000 | 859 | 10.000 | 320.700 |
+| linmap@krr1_a1 | 0.630 | 0.348 | 0.548 | 0.115 | [+0.055, +0.180] | 32.000 | 9.000 | 859 | 10.000 | 320.400 |
+| linmap@route_krr1_a1_original | 0.795 | 0.580 | 0.806 | 0.280 | [+0.200, +0.360] | 61.000 | 5.000 | 859 | 10.000 | 309.900 |
+| linmap@route_krr1_a1_flat | 0.800 | 0.594 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 307.700 |
+| linmap@route_krr1_a1_search | 0.770 | 0.536 | 0.742 | 0.255 | [+0.180, +0.335] | 57.000 | 6.000 | 859 | 10.000 | 308.400 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.795 | 0.580 | 0.806 | 0.280 | [+0.200, +0.360] | 61.000 | 5.000 | 859 | 10.000 | 308.600 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.800 | 0.594 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 315.900 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.785 | 0.580 | 0.742 | 0.270 | [+0.195, +0.350] | 60.000 | 6.000 | 859 | 10.000 | 310.100 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.800 | 0.580 | 0.806 | 0.285 | [+0.205, +0.365] | 62.000 | 5.000 | 859 | 10.000 | 309.700 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.805 | 0.594 | 0.806 | 0.290 | [+0.210, +0.370] | 64.000 | 6.000 | 859 | 10.000 | 308.700 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.800 | 0.580 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 309.800 |
+| linmap@route_krr1_a1_pair | 0.815 | 0.623 | 0.806 | 0.300 | [+0.220, +0.380] | 66.000 | 6.000 | 859 | 10.000 | 310.500 |
+| linmap@route_krr1_a1_pair_flat | 0.815 | 0.623 | 0.806 | 0.300 | [+0.220, +0.380] | 66.000 | 6.000 | 859 | 10.000 | 311.100 |
+| linmap@route_krr1_a1_pair_search | 0.825 | 0.652 | 0.806 | 0.310 | [+0.230, +0.395] | 68.000 | 6.000 | 859 | 10.000 | 311.700 |
+| linmap@route_krr1_a1_pair_w2 | 0.820 | 0.623 | 0.839 | 0.305 | [+0.220, +0.390] | 68.000 | 7.000 | 859 | 10.000 | 311.900 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.810 | 0.609 | 0.806 | 0.295 | [+0.215, +0.375] | 65.000 | 6.000 | 859 | 10.000 | 317.600 |
+| linmap@route_krr1_a1_pair_w2_search | 0.830 | 0.667 | 0.806 | 0.315 | [+0.235, +0.395] | 68.000 | 5.000 | 859 | 10.000 | 322.100 |
+| linmap@route_krr1_a1_pair_w4 | 0.815 | 0.623 | 0.806 | 0.300 | [+0.215, +0.385] | 68.000 | 8.000 | 859 | 10.000 | 322.400 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.815 | 0.609 | 0.839 | 0.300 | [+0.215, +0.385] | 67.000 | 7.000 | 859 | 10.000 | 321.900 |
+| linmap@route_krr1_a1_pair_w4_search | 0.825 | 0.652 | 0.806 | 0.310 | [+0.225, +0.395] | 69.000 | 7.000 | 859 | 10.000 | 320.400 |
+| linmap@route_krr1_a1_pair_w8 | 0.770 | 0.522 | 0.742 | 0.255 | [+0.170, +0.340] | 64.000 | 13.000 | 859 | 10.000 | 320.700 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.810 | 0.623 | 0.774 | 0.295 | [+0.210, +0.380] | 68.000 | 9.000 | 859 | 10.000 | 320.400 |
+| linmap@route_krr1_a1_pair_w8_search | 0.810 | 0.623 | 0.806 | 0.295 | [+0.205, +0.385] | 68.000 | 9.000 | 859 | 10.000 | 320.700 |
+| linmap@krr1 | 0.620 | 0.333 | 0.516 | 0.105 | [+0.040, +0.175] | 34.000 | 13.000 | 859 | 10.000 | 318.500 |
+| linmap@route_krr1_original | 0.795 | 0.580 | 0.806 | 0.280 | [+0.200, +0.360] | 61.000 | 5.000 | 859 | 10.000 | 309.900 |
+| linmap@route_krr1_flat | 0.800 | 0.594 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 307.700 |
+| linmap@route_krr1_search | 0.770 | 0.536 | 0.742 | 0.255 | [+0.180, +0.335] | 57.000 | 6.000 | 859 | 10.000 | 308.400 |
+| linmap@route_krr1_pair_w0p25 | 0.795 | 0.580 | 0.806 | 0.280 | [+0.200, +0.360] | 61.000 | 5.000 | 859 | 10.000 | 308.600 |
+| linmap@route_krr1_pair_w0p25_flat | 0.800 | 0.594 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 315.900 |
+| linmap@route_krr1_pair_w0p25_search | 0.785 | 0.580 | 0.742 | 0.270 | [+0.195, +0.350] | 60.000 | 6.000 | 859 | 10.000 | 310.100 |
+| linmap@route_krr1_pair_w0p5 | 0.800 | 0.580 | 0.806 | 0.285 | [+0.205, +0.365] | 62.000 | 5.000 | 859 | 10.000 | 309.700 |
+| linmap@route_krr1_pair_w0p5_flat | 0.805 | 0.594 | 0.806 | 0.290 | [+0.210, +0.370] | 64.000 | 6.000 | 859 | 10.000 | 308.700 |
+| linmap@route_krr1_pair_w0p5_search | 0.800 | 0.580 | 0.806 | 0.285 | [+0.205, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 309.800 |
+| linmap@route_krr1_pair | 0.815 | 0.623 | 0.806 | 0.300 | [+0.220, +0.380] | 66.000 | 6.000 | 859 | 10.000 | 310.500 |
+| linmap@route_krr1_pair_flat | 0.815 | 0.623 | 0.806 | 0.300 | [+0.220, +0.380] | 66.000 | 6.000 | 859 | 10.000 | 311.100 |
+| linmap@route_krr1_pair_search | 0.825 | 0.652 | 0.806 | 0.310 | [+0.230, +0.395] | 68.000 | 6.000 | 859 | 10.000 | 311.700 |
+| linmap@route_krr1_pair_w2 | 0.820 | 0.623 | 0.839 | 0.305 | [+0.220, +0.390] | 68.000 | 7.000 | 859 | 10.000 | 311.900 |
+| linmap@route_krr1_pair_w2_flat | 0.810 | 0.609 | 0.806 | 0.295 | [+0.215, +0.375] | 65.000 | 6.000 | 859 | 10.000 | 317.600 |
+| linmap@route_krr1_pair_w2_search | 0.830 | 0.667 | 0.806 | 0.315 | [+0.235, +0.395] | 68.000 | 5.000 | 859 | 10.000 | 322.100 |
+| linmap@route_krr1_pair_w4 | 0.815 | 0.623 | 0.806 | 0.300 | [+0.215, +0.385] | 68.000 | 8.000 | 859 | 10.000 | 322.400 |
+| linmap@route_krr1_pair_w4_flat | 0.815 | 0.609 | 0.839 | 0.300 | [+0.215, +0.385] | 67.000 | 7.000 | 859 | 10.000 | 321.900 |
+| linmap@route_krr1_pair_w4_search | 0.825 | 0.652 | 0.806 | 0.310 | [+0.225, +0.395] | 69.000 | 7.000 | 859 | 10.000 | 320.400 |
+| linmap@route_krr1_pair_w8 | 0.770 | 0.522 | 0.742 | 0.255 | [+0.170, +0.340] | 64.000 | 13.000 | 859 | 10.000 | 320.700 |
+| linmap@route_krr1_pair_w8_flat | 0.810 | 0.623 | 0.774 | 0.295 | [+0.210, +0.380] | 68.000 | 9.000 | 859 | 10.000 | 320.400 |
+| linmap@route_krr1_pair_w8_search | 0.810 | 0.623 | 0.806 | 0.295 | [+0.205, +0.385] | 68.000 | 9.000 | 859 | 10.000 | 320.700 |
+| linmap@best_control | 0.770 | 0.536 | 0.742 | 0.255 | [+0.180, +0.335] | 57.000 | 6.000 | 859 | 10.000 | 308.400 |
+| linmap@best_pair | 0.820 | 0.623 | 0.839 | 0.305 | [+0.220, +0.390] | 68.000 | 7.000 | 859 | 10.000 | 311.900 |
+| linmap@best_special | 0.825 | 0.652 | 0.806 | 0.310 | [+0.230, +0.395] | 68.000 | 6.000 | 859 | 10.000 | 311.700 |
+| linmap@best_route_control | 0.770 | 0.536 | 0.742 | 0.255 | [+0.180, +0.335] | 57.000 | 6.000 | 859 | 10.000 | 308.400 |
+| linmap@best_route_pair | 0.820 | 0.623 | 0.839 | 0.305 | [+0.220, +0.390] | 68.000 | 7.000 | 859 | 10.000 | 311.900 |
+| linmap@best_route_special | 0.785 | 0.580 | 0.742 | 0.270 | [+0.195, +0.350] | 60.000 | 6.000 | 859 | 10.000 | 310.100 |
+| linmap@budget | 0.785 | 0.580 | 0.742 | 0.270 | [+0.195, +0.350] | 60.000 | 6.000 | 859 | 10.000 | 310.100 |
+| lora | 0.920 | 0.870 | 0.871 | 0.405 | [+0.325, +0.485] | 84.000 | 3.000 | 859 | 10.000 | 324.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: ? inconclusive — агент ошибается в 68% меняющих пар, но H1 не подтверждена — нельзя сказать «различает, но не использует»
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка. 110 пар · поиск 59.9 мин · всего 124.2 мин. Валидировано 65 вариантов. /Users/admin/Desktop/steering-tool-feedback/results/pair_grid/20261220-154812_pair-grid-55_c18d4f/summary.csv
+
+**Следующий шаг:** Сравнить перенос выбранных карт с исходной картой и LoRA по обеим группам.
+
+---
+
+## 2026-12-20 22:06 · прогон `20261220-200019_pair-grid-220_950d4a`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/26_pair_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `40b44c6` (есть незакоммиченные изменения)
+
+**Зачем:** 220 вложенных пар v3. Слой 18, вес парной ошибки (0.0, 0.25, 0.5, 1.0, 2.0, 4.0, 8.0), профили ('shared', 'flat', 'search'), сила 1.5, без маршрута или с KRR {'krr1_a1': 1.0, 'krr1': 1.5}. На 110 парах победитель по val+LOTO в бюджете LoRA55/5 против LoRA55 на новых типах, допуск 5 п.п. Отдельно повтор pair с весом 1.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.0, 1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.select` = 'val+loto'; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 2626
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Результаты (val):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.630 | 0.316 | 0.625 | — |  | — | — | 848 | 10.000 | 312.100 |
+| linmap@original | 0.752 | 0.620 | 0.575 | 0.122 | [+0.050, +0.193] | 58.000 | 29.000 | 848 | 10.000 | 329.900 |
+| linmap@flat | 0.744 | 0.620 | 0.575 | 0.113 | [+0.042, +0.185] | 56.000 | 29.000 | 848 | 10.000 | 312.300 |
+| linmap@search | 0.761 | 0.620 | 0.625 | 0.130 | [+0.050, +0.206] | 61.000 | 30.000 | 848 | 10.000 | 320.100 |
+| linmap@pair_w0p25 | 0.769 | 0.646 | 0.600 | 0.139 | [+0.067, +0.206] | 57.000 | 24.000 | 848 | 10.000 | 307.700 |
+| linmap@pair_w0p25_flat | 0.756 | 0.633 | 0.600 | 0.126 | [+0.055, +0.193] | 55.000 | 25.000 | 848 | 10.000 | 306.100 |
+| linmap@pair_w0p25_search | 0.765 | 0.646 | 0.625 | 0.134 | [+0.059, +0.210] | 59.000 | 27.000 | 848 | 10.000 | 306.700 |
+| linmap@pair_w0p5 | 0.777 | 0.671 | 0.600 | 0.147 | [+0.076, +0.214] | 57.000 | 22.000 | 848 | 10.000 | 305.600 |
+| linmap@pair_w0p5_flat | 0.773 | 0.658 | 0.625 | 0.143 | [+0.076, +0.210] | 55.000 | 21.000 | 848 | 10.000 | 308.000 |
+| linmap@pair_w0p5_search | 0.761 | 0.633 | 0.625 | 0.130 | [+0.055, +0.206] | 59.000 | 28.000 | 848 | 10.000 | 314.500 |
+| linmap@pair | 0.794 | 0.671 | 0.675 | 0.164 | [+0.097, +0.231] | 58.000 | 19.000 | 848 | 10.000 | 306.500 |
+| linmap@pair_flat | 0.786 | 0.684 | 0.625 | 0.155 | [+0.088, +0.218] | 56.000 | 19.000 | 848 | 10.000 | 307.100 |
+| linmap@pair_search | 0.765 | 0.633 | 0.625 | 0.134 | [+0.059, +0.206] | 58.000 | 26.000 | 848 | 10.000 | 307.700 |
+| linmap@pair_w2 | 0.782 | 0.646 | 0.650 | 0.151 | [+0.080, +0.223] | 58.000 | 22.000 | 848 | 10.000 | 307.200 |
+| linmap@pair_w2_flat | 0.786 | 0.671 | 0.625 | 0.155 | [+0.088, +0.223] | 59.000 | 22.000 | 848 | 10.000 | 312.600 |
+| linmap@pair_w2_search | 0.765 | 0.620 | 0.650 | 0.134 | [+0.059, +0.206] | 58.000 | 26.000 | 848 | 10.000 | 303.800 |
+| linmap@pair_w4 | 0.752 | 0.570 | 0.650 | 0.122 | [+0.046, +0.197] | 57.000 | 28.000 | 848 | 10.000 | 302.000 |
+| linmap@pair_w4_flat | 0.769 | 0.620 | 0.650 | 0.139 | [+0.063, +0.210] | 58.000 | 25.000 | 848 | 10.000 | 304.900 |
+| linmap@pair_w4_search | 0.748 | 0.557 | 0.675 | 0.118 | [+0.042, +0.193] | 57.000 | 29.000 | 848 | 10.000 | 306.500 |
+| linmap@pair_w8 | 0.723 | 0.532 | 0.625 | 0.092 | [+0.013, +0.168] | 54.000 | 32.000 | 848 | 10.000 | 307.300 |
+| linmap@pair_w8_flat | 0.731 | 0.544 | 0.600 | 0.101 | [+0.025, +0.176] | 54.000 | 30.000 | 848 | 10.000 | 308.100 |
+| linmap@pair_w8_search | 0.718 | 0.519 | 0.600 | 0.088 | [+0.013, +0.164] | 54.000 | 33.000 | 848 | 10.000 | 313.200 |
+| linmap@krr1_a1 | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_original | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_flat | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_search | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_flat | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_search | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w2 | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w2_search | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w4 | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.800 |
+| linmap@route_krr1_a1_pair_w4_search | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w8 | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@route_krr1_a1_pair_w8_search | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@krr1 | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_original | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_flat | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_search | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w0p25 | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w0p25_flat | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w0p25_search | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w0p5 | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w0p5_flat | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w0p5_search | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_flat | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_search | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w2 | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w2_flat | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w2_search | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w4 | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w4_flat | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.100 |
+| linmap@route_krr1_pair_w4_search | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w8 | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w8_flat | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w8_search | 0.803 | 0.646 | 0.700 | 0.172 | [+0.092, +0.252] | 74.000 | 33.000 | 848 | 10.000 | 317.000 |
+| linmap@best_control | 0.752 | 0.620 | 0.575 | 0.122 | [+0.050, +0.193] | 58.000 | 29.000 | 848 | 10.000 | 329.900 |
+| linmap@best_pair | 0.794 | 0.671 | 0.675 | 0.164 | [+0.097, +0.231] | 58.000 | 19.000 | 848 | 10.000 | 306.500 |
+| linmap@best_special | 0.786 | 0.684 | 0.625 | 0.155 | [+0.088, +0.218] | 56.000 | 19.000 | 848 | 10.000 | 307.100 |
+| linmap@best_route_control | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@best_route_pair | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@best_route_special | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| linmap@budget | 0.849 | 0.759 | 0.775 | 0.218 | [+0.147, +0.290] | 68.000 | 16.000 | 848 | 10.000 | 312.500 |
+| lora | 0.950 | 0.924 | 0.925 | 0.319 | [+0.252, +0.387] | 81.000 | 5.000 | 848 | 10.000 | 314.800 |
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.500 | 0.159 | 0.432 | — |  | — | — | 867 | 10.000 | 304.600 |
+| linmap@original | 0.730 | 0.540 | 0.622 | 0.230 | [+0.135, +0.320] | 71.000 | 25.000 | 867 | 10.000 | 309.200 |
+| linmap@flat | 0.710 | 0.508 | 0.568 | 0.210 | [+0.115, +0.300] | 68.000 | 26.000 | 867 | 10.000 | 309.000 |
+| linmap@search | 0.710 | 0.429 | 0.649 | 0.210 | [+0.110, +0.305] | 72.000 | 30.000 | 867 | 10.000 | 308.400 |
+| linmap@pair_w0p25 | 0.740 | 0.524 | 0.676 | 0.240 | [+0.150, +0.325] | 69.000 | 21.000 | 867 | 10.000 | 308.000 |
+| linmap@pair_w0p25_flat | 0.735 | 0.524 | 0.622 | 0.235 | [+0.145, +0.320] | 69.000 | 22.000 | 867 | 10.000 | 308.200 |
+| linmap@pair_w0p25_search | 0.705 | 0.444 | 0.595 | 0.205 | [+0.110, +0.295] | 70.000 | 29.000 | 867 | 10.000 | 308.000 |
+| linmap@pair_w0p5 | 0.735 | 0.508 | 0.676 | 0.235 | [+0.145, +0.320] | 68.000 | 21.000 | 867 | 10.000 | 307.700 |
+| linmap@pair_w0p5_flat | 0.745 | 0.540 | 0.649 | 0.245 | [+0.155, +0.330] | 69.000 | 20.000 | 867 | 10.000 | 307.800 |
+| linmap@pair_w0p5_search | 0.720 | 0.460 | 0.622 | 0.220 | [+0.130, +0.305] | 68.000 | 24.000 | 867 | 10.000 | 307.700 |
+| linmap@pair | 0.720 | 0.476 | 0.622 | 0.220 | [+0.130, +0.305] | 65.000 | 21.000 | 867 | 10.000 | 307.600 |
+| linmap@pair_flat | 0.720 | 0.508 | 0.595 | 0.220 | [+0.130, +0.305] | 67.000 | 23.000 | 867 | 10.000 | 307.200 |
+| linmap@pair_search | 0.715 | 0.460 | 0.649 | 0.215 | [+0.125, +0.305] | 67.000 | 24.000 | 867 | 10.000 | 307.400 |
+| linmap@pair_w2 | 0.735 | 0.476 | 0.649 | 0.235 | [+0.145, +0.320] | 68.000 | 21.000 | 867 | 10.000 | 307.900 |
+| linmap@pair_w2_flat | 0.710 | 0.476 | 0.595 | 0.210 | [+0.115, +0.300] | 66.000 | 24.000 | 867 | 10.000 | 307.600 |
+| linmap@pair_w2_search | 0.710 | 0.444 | 0.622 | 0.210 | [+0.120, +0.300] | 68.000 | 26.000 | 867 | 10.000 | 307.300 |
+| linmap@pair_w4 | 0.720 | 0.476 | 0.595 | 0.220 | [+0.125, +0.310] | 69.000 | 25.000 | 867 | 10.000 | 307.900 |
+| linmap@pair_w4_flat | 0.690 | 0.444 | 0.595 | 0.190 | [+0.095, +0.285] | 64.000 | 26.000 | 867 | 10.000 | 307.300 |
+| linmap@pair_w4_search | 0.670 | 0.429 | 0.541 | 0.170 | [+0.075, +0.265] | 64.000 | 30.000 | 867 | 10.000 | 307.300 |
+| linmap@pair_w8 | 0.685 | 0.429 | 0.595 | 0.185 | [+0.085, +0.280] | 68.000 | 31.000 | 867 | 10.000 | 307.700 |
+| linmap@pair_w8_flat | 0.675 | 0.429 | 0.568 | 0.175 | [+0.075, +0.270] | 66.000 | 31.000 | 867 | 10.000 | 315.500 |
+| linmap@pair_w8_search | 0.650 | 0.397 | 0.514 | 0.150 | [+0.050, +0.245] | 64.000 | 34.000 | 867 | 10.000 | 316.100 |
+| linmap@krr1_a1 | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_original | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_flat | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_search | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_flat | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_search | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w2 | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w2_search | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w4 | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w4_search | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w8 | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@route_krr1_a1_pair_w8_search | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@krr1 | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_original | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_flat | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_search | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w0p25 | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w0p25_flat | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w0p25_search | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w0p5 | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w0p5_flat | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w0p5_search | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_flat | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_search | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w2 | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w2_flat | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w2_search | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w4 | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w4_flat | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w4_search | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w8 | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w8_flat | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@route_krr1_pair_w8_search | 0.775 | 0.603 | 0.730 | 0.275 | [+0.180, +0.370] | 82.000 | 27.000 | 867 | 10.000 | 315.700 |
+| linmap@best_control | 0.730 | 0.540 | 0.622 | 0.230 | [+0.135, +0.320] | 71.000 | 25.000 | 867 | 10.000 | 309.200 |
+| linmap@best_pair | 0.720 | 0.476 | 0.622 | 0.220 | [+0.130, +0.305] | 65.000 | 21.000 | 867 | 10.000 | 307.600 |
+| linmap@best_special | 0.720 | 0.508 | 0.595 | 0.220 | [+0.130, +0.305] | 67.000 | 23.000 | 867 | 10.000 | 307.200 |
+| linmap@best_route_control | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@best_route_pair | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@best_route_special | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| linmap@budget | 0.795 | 0.651 | 0.730 | 0.295 | [+0.210, +0.380] | 74.000 | 15.000 | 867 | 10.000 | 316.000 |
+| lora | 0.940 | 0.905 | 0.919 | 0.440 | [+0.355, +0.520] | 95.000 | 7.000 | 867 | 10.000 | 323.400 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.515 | 0.188 | 0.516 | — |  | — | — | 859 | 10.000 | 312.500 |
+| linmap@original | 0.795 | 0.565 | 0.806 | 0.280 | [+0.200, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.900 |
+| linmap@flat | 0.765 | 0.493 | 0.774 | 0.250 | [+0.175, +0.325] | 57.000 | 7.000 | 859 | 10.000 | 316.800 |
+| linmap@search | 0.760 | 0.493 | 0.774 | 0.245 | [+0.160, +0.330] | 59.000 | 10.000 | 859 | 10.000 | 316.700 |
+| linmap@pair_w0p25 | 0.800 | 0.580 | 0.806 | 0.285 | [+0.210, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 316.300 |
+| linmap@pair_w0p25_flat | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.000 |
+| linmap@pair_w0p25_search | 0.765 | 0.522 | 0.742 | 0.250 | [+0.170, +0.330] | 60.000 | 10.000 | 859 | 10.000 | 317.300 |
+| linmap@pair_w0p5 | 0.795 | 0.565 | 0.806 | 0.280 | [+0.205, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.300 |
+| linmap@pair_w0p5_flat | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.200 |
+| linmap@pair_w0p5_search | 0.770 | 0.522 | 0.742 | 0.255 | [+0.175, +0.335] | 60.000 | 9.000 | 859 | 10.000 | 317.500 |
+| linmap@pair | 0.790 | 0.551 | 0.806 | 0.275 | [+0.200, +0.355] | 62.000 | 7.000 | 859 | 10.000 | 317.600 |
+| linmap@pair_flat | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 59.000 | 7.000 | 859 | 10.000 | 317.800 |
+| linmap@pair_search | 0.765 | 0.493 | 0.774 | 0.250 | [+0.170, +0.330] | 59.000 | 9.000 | 859 | 10.000 | 318.200 |
+| linmap@pair_w2 | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 60.000 | 8.000 | 859 | 10.000 | 318.300 |
+| linmap@pair_w2_flat | 0.780 | 0.522 | 0.806 | 0.265 | [+0.190, +0.340] | 60.000 | 7.000 | 859 | 10.000 | 318.700 |
+| linmap@pair_w2_search | 0.755 | 0.464 | 0.774 | 0.240 | [+0.160, +0.320] | 59.000 | 11.000 | 859 | 10.000 | 318.400 |
+| linmap@pair_w4 | 0.770 | 0.507 | 0.774 | 0.255 | [+0.175, +0.335] | 61.000 | 10.000 | 859 | 10.000 | 318.500 |
+| linmap@pair_w4_flat | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 60.000 | 8.000 | 859 | 10.000 | 318.600 |
+| linmap@pair_w4_search | 0.750 | 0.478 | 0.742 | 0.235 | [+0.160, +0.310] | 58.000 | 11.000 | 859 | 10.000 | 318.900 |
+| linmap@pair_w8 | 0.740 | 0.464 | 0.710 | 0.225 | [+0.140, +0.310] | 62.000 | 17.000 | 859 | 10.000 | 310.600 |
+| linmap@pair_w8_flat | 0.750 | 0.478 | 0.710 | 0.235 | [+0.150, +0.315] | 61.000 | 14.000 | 859 | 10.000 | 310.200 |
+| linmap@pair_w8_search | 0.710 | 0.435 | 0.677 | 0.195 | [+0.110, +0.280] | 56.000 | 17.000 | 859 | 10.000 | 309.700 |
+| linmap@krr1_a1 | 0.580 | 0.290 | 0.419 | 0.065 | [+0.005, +0.125] | 27.000 | 14.000 | 859 | 10.000 | 309.500 |
+| linmap@route_krr1_a1_original | 0.795 | 0.565 | 0.806 | 0.280 | [+0.200, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.900 |
+| linmap@route_krr1_a1_flat | 0.765 | 0.493 | 0.774 | 0.250 | [+0.175, +0.325] | 57.000 | 7.000 | 859 | 10.000 | 316.800 |
+| linmap@route_krr1_a1_search | 0.760 | 0.493 | 0.774 | 0.245 | [+0.160, +0.330] | 59.000 | 10.000 | 859 | 10.000 | 316.700 |
+| linmap@route_krr1_a1_pair_w0p25 | 0.800 | 0.580 | 0.806 | 0.285 | [+0.210, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 316.300 |
+| linmap@route_krr1_a1_pair_w0p25_flat | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.000 |
+| linmap@route_krr1_a1_pair_w0p25_search | 0.765 | 0.522 | 0.742 | 0.250 | [+0.170, +0.330] | 60.000 | 10.000 | 859 | 10.000 | 317.300 |
+| linmap@route_krr1_a1_pair_w0p5 | 0.795 | 0.565 | 0.806 | 0.280 | [+0.205, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.300 |
+| linmap@route_krr1_a1_pair_w0p5_flat | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.200 |
+| linmap@route_krr1_a1_pair_w0p5_search | 0.770 | 0.522 | 0.742 | 0.255 | [+0.175, +0.335] | 60.000 | 9.000 | 859 | 10.000 | 317.500 |
+| linmap@route_krr1_a1_pair | 0.790 | 0.551 | 0.806 | 0.275 | [+0.200, +0.355] | 62.000 | 7.000 | 859 | 10.000 | 317.600 |
+| linmap@route_krr1_a1_pair_flat | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 59.000 | 7.000 | 859 | 10.000 | 317.800 |
+| linmap@route_krr1_a1_pair_search | 0.765 | 0.493 | 0.774 | 0.250 | [+0.170, +0.330] | 59.000 | 9.000 | 859 | 10.000 | 318.200 |
+| linmap@route_krr1_a1_pair_w2 | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 60.000 | 8.000 | 859 | 10.000 | 318.300 |
+| linmap@route_krr1_a1_pair_w2_flat | 0.780 | 0.522 | 0.806 | 0.265 | [+0.190, +0.340] | 60.000 | 7.000 | 859 | 10.000 | 318.700 |
+| linmap@route_krr1_a1_pair_w2_search | 0.755 | 0.464 | 0.774 | 0.240 | [+0.160, +0.320] | 59.000 | 11.000 | 859 | 10.000 | 318.400 |
+| linmap@route_krr1_a1_pair_w4 | 0.770 | 0.507 | 0.774 | 0.255 | [+0.175, +0.335] | 61.000 | 10.000 | 859 | 10.000 | 318.500 |
+| linmap@route_krr1_a1_pair_w4_flat | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 60.000 | 8.000 | 859 | 10.000 | 318.600 |
+| linmap@route_krr1_a1_pair_w4_search | 0.750 | 0.478 | 0.742 | 0.235 | [+0.160, +0.310] | 58.000 | 11.000 | 859 | 10.000 | 318.900 |
+| linmap@route_krr1_a1_pair_w8 | 0.740 | 0.464 | 0.710 | 0.225 | [+0.140, +0.310] | 62.000 | 17.000 | 859 | 10.000 | 310.600 |
+| linmap@route_krr1_a1_pair_w8_flat | 0.750 | 0.478 | 0.710 | 0.235 | [+0.150, +0.315] | 61.000 | 14.000 | 859 | 10.000 | 310.200 |
+| linmap@route_krr1_a1_pair_w8_search | 0.710 | 0.435 | 0.677 | 0.195 | [+0.110, +0.280] | 56.000 | 17.000 | 859 | 10.000 | 309.700 |
+| linmap@krr1 | 0.520 | 0.174 | 0.387 | 0.005 | [-0.070, +0.075] | 29.000 | 28.000 | 859 | 10.000 | 309.200 |
+| linmap@route_krr1_original | 0.795 | 0.565 | 0.806 | 0.280 | [+0.200, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.900 |
+| linmap@route_krr1_flat | 0.765 | 0.493 | 0.774 | 0.250 | [+0.175, +0.325] | 57.000 | 7.000 | 859 | 10.000 | 316.800 |
+| linmap@route_krr1_search | 0.760 | 0.493 | 0.774 | 0.245 | [+0.160, +0.330] | 59.000 | 10.000 | 859 | 10.000 | 316.700 |
+| linmap@route_krr1_pair_w0p25 | 0.800 | 0.580 | 0.806 | 0.285 | [+0.210, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 316.300 |
+| linmap@route_krr1_pair_w0p25_flat | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.000 |
+| linmap@route_krr1_pair_w0p25_search | 0.765 | 0.522 | 0.742 | 0.250 | [+0.170, +0.330] | 60.000 | 10.000 | 859 | 10.000 | 317.300 |
+| linmap@route_krr1_pair_w0p5 | 0.795 | 0.565 | 0.806 | 0.280 | [+0.205, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.300 |
+| linmap@route_krr1_pair_w0p5_flat | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.200 |
+| linmap@route_krr1_pair_w0p5_search | 0.770 | 0.522 | 0.742 | 0.255 | [+0.175, +0.335] | 60.000 | 9.000 | 859 | 10.000 | 317.500 |
+| linmap@route_krr1_pair | 0.790 | 0.551 | 0.806 | 0.275 | [+0.200, +0.355] | 62.000 | 7.000 | 859 | 10.000 | 317.600 |
+| linmap@route_krr1_pair_flat | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 59.000 | 7.000 | 859 | 10.000 | 317.800 |
+| linmap@route_krr1_pair_search | 0.765 | 0.493 | 0.774 | 0.250 | [+0.170, +0.330] | 59.000 | 9.000 | 859 | 10.000 | 318.200 |
+| linmap@route_krr1_pair_w2 | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 60.000 | 8.000 | 859 | 10.000 | 318.300 |
+| linmap@route_krr1_pair_w2_flat | 0.780 | 0.522 | 0.806 | 0.265 | [+0.190, +0.340] | 60.000 | 7.000 | 859 | 10.000 | 318.700 |
+| linmap@route_krr1_pair_w2_search | 0.755 | 0.464 | 0.774 | 0.240 | [+0.160, +0.320] | 59.000 | 11.000 | 859 | 10.000 | 318.400 |
+| linmap@route_krr1_pair_w4 | 0.770 | 0.507 | 0.774 | 0.255 | [+0.175, +0.335] | 61.000 | 10.000 | 859 | 10.000 | 318.500 |
+| linmap@route_krr1_pair_w4_flat | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 60.000 | 8.000 | 859 | 10.000 | 318.600 |
+| linmap@route_krr1_pair_w4_search | 0.750 | 0.478 | 0.742 | 0.235 | [+0.160, +0.310] | 58.000 | 11.000 | 859 | 10.000 | 318.900 |
+| linmap@route_krr1_pair_w8 | 0.740 | 0.464 | 0.710 | 0.225 | [+0.140, +0.310] | 62.000 | 17.000 | 859 | 10.000 | 310.600 |
+| linmap@route_krr1_pair_w8_flat | 0.750 | 0.478 | 0.710 | 0.235 | [+0.150, +0.315] | 61.000 | 14.000 | 859 | 10.000 | 310.200 |
+| linmap@route_krr1_pair_w8_search | 0.710 | 0.435 | 0.677 | 0.195 | [+0.110, +0.280] | 56.000 | 17.000 | 859 | 10.000 | 309.700 |
+| linmap@best_control | 0.795 | 0.565 | 0.806 | 0.280 | [+0.200, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.900 |
+| linmap@best_pair | 0.790 | 0.551 | 0.806 | 0.275 | [+0.200, +0.355] | 62.000 | 7.000 | 859 | 10.000 | 317.600 |
+| linmap@best_special | 0.775 | 0.522 | 0.774 | 0.260 | [+0.185, +0.335] | 59.000 | 7.000 | 859 | 10.000 | 317.800 |
+| linmap@best_route_control | 0.795 | 0.565 | 0.806 | 0.280 | [+0.200, +0.360] | 63.000 | 7.000 | 859 | 10.000 | 317.900 |
+| linmap@best_route_pair | 0.800 | 0.580 | 0.806 | 0.285 | [+0.210, +0.365] | 63.000 | 6.000 | 859 | 10.000 | 316.300 |
+| linmap@best_route_special | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.000 |
+| linmap@budget | 0.795 | 0.580 | 0.774 | 0.280 | [+0.200, +0.360] | 62.000 | 6.000 | 859 | 10.000 | 317.000 |
+| lora | 0.910 | 0.841 | 0.871 | 0.395 | [+0.315, +0.475] | 81.000 | 2.000 | 859 | 10.000 | 316.000 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: ? inconclusive — агент ошибается в 68% меняющих пар, но H1 не подтверждена — нельзя сказать «различает, но не использует»
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Разведка. 220 пар · поиск 61.8 мин · всего 126.5 мин. Валидировано 65 вариантов. /Users/admin/Desktop/steering-tool-feedback/results/pair_grid/20261220-154812_pair-grid-55_c18d4f/summary.csv
+
+**Следующий шаг:** Сравнить перенос выбранных карт с исходной картой и LoRA по обеим группам.
+
+---
+
+## 2026-12-20 23:55 · №26 и №32 · F19–20 · План №37–39
+
+№26 завершён на всех размерах. В основной проверке budget на 110 парах дал 78,5% на новых условиях. Найденный при разборе route_krr1_pair_w2_search дал 83% и требует независимой проверки. №32, Лаплас на новых уступил ridge 12 п.п. Следующие разведочные проверки на 110 парах — карты для продолжения после поиска, допустимость заказа и прямой сдвиг логитов действий. Проверены на mock. Финальный test закрыт.

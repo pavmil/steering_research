@@ -71,7 +71,7 @@ class PairGridExperiment(ObjectiveExperiment):
         data, elapsed = ActionStackExperiment._extract(self)
         return (*data, self._supervised_tasks()), elapsed
 
-    def _fit_fold(self, data, excluded, extraction_s):
+    def _fit_fold(self, data, excluded, extraction_s, *, weights=WEIGHTS):
         states, ok, gold, kinds, tasks = data
         keep = kinds != excluded
         if (len(keep) != 2*len(tasks) or not keep.any() or
@@ -96,7 +96,7 @@ class PairGridExperiment(ObjectiveExperiment):
                               alpha=ALPHA, ids=[aid], targets=[key], effective_ranks=[_effective_rank(am)],
                               prepare_s=cost, fallback=key, kernel=None)
 
-        for weight in WEIGHTS:
+        for weight in weights:
             start = perf_counter()
             save(_fit_map(x, d, weight, self.cfg), weight, "shared", start)
             start = perf_counter()

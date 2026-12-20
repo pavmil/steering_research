@@ -129,7 +129,7 @@ class FeedbackExperiment(FixedExperiment):
         self._save_affines(name, {aid})
         return AffineSpec(aid, self.cfg.act.layers[0], 1.5)
 
-    def stages(self, h, d):
+    def stages(self, h, d, *, controls=True):
         layer, = self.cfg.act.layers
         states, targets, decisions, keys = [], [], [], []
         for t in self._supervised_tasks():
@@ -162,6 +162,8 @@ class FeedbackExperiment(FixedExperiment):
         self._save_json("continuations.json", dict(keys=keys, targets=targets, predicted=decisions))
         second = pair_map(x, delta, self.cfg)
         self.second = self.save_map("second", second)
+        if not controls:
+            return len(x)
         self.constant = self.save_map("mean_second", IV.AffineMap(
             np.zeros_like(second.U), second.P, second(x).mean(0).astype("f"), {}))
         self.pooled = self.save_map("pooled", pair_map(np.vstack((h, x)), np.vstack((d, delta)), self.cfg))
@@ -307,7 +309,7 @@ def _probe_search(exp, groups, specs, rows):
             if row["group"] != group:
                 continue
             name = row["method"]
-            mr = exp._run("linmap" if name == "pair" else name, **specs[name])
+            mr = exp._run("linmap" if "affine" in specs[name] else name, **specs[name])
             hits = []
             for tid, b, prompts in probes:
                 answers = [exp._model_decision(mr, p, 0)["action"] for p, _ in prompts]

@@ -23,7 +23,7 @@ fi
 if [ "$#" -eq 0 ]; then set -- 27 28 29 30 31 32; fi
 mkdir -p results/ijcai
 for n in "$@"; do
-  case "$n" in 2[789]|3[0-9]|4[0-4]) ;; *) echo "Выбери номер от 27 до 44" >&2; exit 2 ;; esac
+  case "$n" in 2[789]|3[0-9]|4[0-8]) ;; *) echo "Выбери номер от 27 до 48" >&2; exit 2 ;; esac
   files=(notebooks/"${n}"_*.ipynb)
   [[ ${#files[@]} == 1 && -f "${files[0]}" ]] || exit 2
   echo "№$n · старт"

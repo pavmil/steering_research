@@ -7089,3 +7089,1149 @@ Val из 31 пары и закрытый test из 50 пар не меняютс
 ## 2026-12-21 16:20 · №42–44 · план и диагностика
 
 В №40 адаптер LoRA 404/55 не изменил оценки базовой модели, 112 нулевых B. См. F21. №44 проверяет шаги обучения 404/0, 404/1 и 405/0 без замены архива. №42 проверяет состав train на пяти новых пулах, №43 проверяет допустимость заказа после поиска. Финальный test закрыт. В первых двух блоках №41 Mac спал 7 ч 23 мин. Защита от сна продлена на всю очередь. План и оценки времени в docs/IJCAI_2027.md.
+
+---
+
+## 2026-12-21 16:32 · прогон `20261221-161334_repeat-41-402-55_313eeb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9876fa3` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 402, 55 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.781 | 0.500 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 328.500 |
+| linmap@route_krr1_pair_w2_search | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.656 | 861 | 10.000 | 338.300 |
+| linmap@stage | 0.781 | 0.500 | 1.000 | — |  | — | — | 0.656 | 861 | 10.000 | 328.500 |
+| linmap@route_stage | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 338.300 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.906 | 0.750 | 1.000 | — |  | — | — | 0.844 | 863 | 10.000 | 344.700 |
+| linmap@route_krr1_pair_w2_search | 0.844 | 0.667 | 0.750 | — |  | — | — | 0.812 | 863 | 10.000 | 380.600 |
+| linmap@stage | 0.906 | 0.750 | 1.000 | — |  | — | — | 0.844 | 863 | 10.000 | 344.700 |
+| linmap@route_stage | 0.844 | 0.667 | 0.750 | — |  | — | — | 0.812 | 863 | 10.000 | 380.600 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 352.100 |
+| linmap@route_krr1_pair_w2_search | 0.812 | 0.750 | 0.750 | — |  | — | — | 0.688 | 869 | 10.000 | 366.400 |
+| linmap@stage | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 352.100 |
+| linmap@route_stage | 0.812 | 0.750 | 0.750 | — |  | — | — | 0.375 | 869 | 10.000 | 366.400 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 402/55. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 18:49 · прогон `20261221-163211_repeat-41-402-110_5c51f7`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 402, 110 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.750 | 0.429 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 489.600 |
+| linmap@route_krr1_pair_w2_search | 0.844 | 0.643 | 1.000 | — |  | — | — | 0.719 | 861 | 10.000 | 456.200 |
+| linmap@stage | 0.750 | 0.429 | 1.000 | — |  | — | — | 0.656 | 861 | 10.000 | 489.600 |
+| linmap@route_stage | 0.844 | 0.643 | 1.000 | — |  | — | — | 0.719 | 861 | 10.000 | 456.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.688 | 0.333 | 0.500 | — |  | — | — | 0.562 | 863 | 10.000 | 426.600 |
+| linmap@route_krr1_pair_w2_search | 0.750 | 0.333 | 1.000 | — |  | — | — | 0.688 | 863 | 10.000 | 481.900 |
+| linmap@stage | 0.688 | 0.333 | 0.500 | — |  | — | — | 0.625 | 863 | 10.000 | 426.600 |
+| linmap@route_stage | 0.750 | 0.333 | 1.000 | — |  | — | — | 0.688 | 863 | 10.000 | 481.800 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 474.800 |
+| linmap@route_krr1_pair_w2_search | 0.219 | 0.000 | 0.125 | — |  | — | — | 0.219 | 869 | 10.000 | 559.000 |
+| linmap@stage | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 474.800 |
+| linmap@route_stage | 0.219 | 0.000 | 0.125 | — |  | — | — | 0.219 | 869 | 10.000 | 559.000 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 402/110. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 19:13 · прогон `20261221-184939_repeat-41-402-220_412a31`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 402, 220 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.844 | 0.643 | 1.000 | — |  | — | — | 0.719 | 861 | 10.000 | 455.600 |
+| linmap@route_krr1_pair_w2_search | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 500.500 |
+| linmap@stage | 0.844 | 0.643 | 1.000 | — |  | — | — | 0.719 | 861 | 10.000 | 455.600 |
+| linmap@route_stage | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 500.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.875 | 0.667 | 0.750 | — |  | — | — | 0.812 | 863 | 10.000 | 411.900 |
+| linmap@route_krr1_pair_w2_search | 0.875 | 0.667 | 1.000 | — |  | — | — | 0.812 | 863 | 10.000 | 463.600 |
+| linmap@stage | 0.875 | 0.667 | 0.750 | — |  | — | — | 0.812 | 863 | 10.000 | 411.900 |
+| linmap@route_stage | 0.875 | 0.667 | 1.000 | — |  | — | — | 0.812 | 863 | 10.000 | 463.600 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.750 | 0.625 | 0.625 | — |  | — | — | 0.750 | 869 | 10.000 | 464.800 |
+| linmap@route_krr1_pair_w2_search | 0.281 | 0.000 | 0.250 | — |  | — | — | 0.281 | 869 | 10.000 | 473.900 |
+| linmap@stage | 0.750 | 0.625 | 0.625 | — |  | — | — | 0.750 | 869 | 10.000 | 464.800 |
+| linmap@route_stage | 0.281 | 0.000 | 0.250 | — |  | — | — | 0.281 | 869 | 10.000 | 473.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 402/220. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 19:30 · прогон `20261221-191332_repeat-41-403-55_313eeb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 403, 55 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.781 | 0.643 | 0.500 | — |  | — | — | 0.594 | 861 | 10.000 | 426.700 |
+| linmap@route_krr1_pair_w2_search | 0.750 | 0.571 | 0.500 | — |  | — | — | 0.625 | 861 | 10.000 | 406.400 |
+| linmap@stage | 0.781 | 0.643 | 0.500 | — |  | — | — | 0.656 | 861 | 10.000 | 426.700 |
+| linmap@route_stage | 0.750 | 0.571 | 0.500 | — |  | — | — | 0.625 | 861 | 10.000 | 406.300 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.875 | 0.667 | 1.000 | — |  | — | — | 0.750 | 863 | 10.000 | 404.500 |
+| linmap@route_krr1_pair_w2_search | 0.844 | 0.750 | 0.750 | — |  | — | — | 0.750 | 863 | 10.000 | 406.900 |
+| linmap@stage | 0.875 | 0.667 | 1.000 | — |  | — | — | 0.812 | 863 | 10.000 | 404.500 |
+| linmap@route_stage | 0.844 | 0.750 | 0.750 | — |  | — | — | 0.781 | 863 | 10.000 | 406.900 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 463.300 |
+| linmap@route_krr1_pair_w2_search | 0.469 | 0.000 | 0.500 | — |  | — | — | 0.469 | 869 | 10.000 | 471.800 |
+| linmap@stage | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 463.300 |
+| linmap@route_stage | 0.469 | 0.000 | 0.500 | — |  | — | — | 0.469 | 869 | 10.000 | 471.800 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 403/55. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 19:52 · прогон `20261221-193050_repeat-41-403-110_5c51f7`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 403, 110 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.719 | 0.500 | 0.500 | — |  | — | — | 0.656 | 861 | 10.000 | 482.400 |
+| linmap@route_krr1_pair_w2_search | 0.750 | 0.571 | 0.500 | — |  | — | — | 0.625 | 861 | 10.000 | 451.700 |
+| linmap@stage | 0.719 | 0.500 | 0.500 | — |  | — | — | 0.594 | 861 | 10.000 | 482.400 |
+| linmap@route_stage | 0.750 | 0.571 | 0.500 | — |  | — | — | 0.625 | 861 | 10.000 | 451.600 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.781 | 0.417 | 1.000 | — |  | — | — | 0.688 | 863 | 10.000 | 446.900 |
+| linmap@route_krr1_pair_w2_search | 0.781 | 0.417 | 1.000 | — |  | — | — | 0.750 | 863 | 10.000 | 428.200 |
+| linmap@stage | 0.781 | 0.417 | 1.000 | — |  | — | — | 0.719 | 863 | 10.000 | 446.900 |
+| linmap@route_stage | 0.781 | 0.417 | 1.000 | — |  | — | — | 0.719 | 863 | 10.000 | 428.200 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.531 | 0.125 | 0.500 | — |  | — | — | 0.531 | 869 | 10.000 | 494.100 |
+| linmap@route_krr1_pair_w2_search | 0.594 | 0.250 | 0.625 | — |  | — | — | 0.438 | 869 | 10.000 | 503.500 |
+| linmap@stage | 0.531 | 0.125 | 0.500 | — |  | — | — | 0.531 | 869 | 10.000 | 494.100 |
+| linmap@route_stage | 0.594 | 0.250 | 0.625 | — |  | — | — | 0.531 | 869 | 10.000 | 503.400 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 403/110. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 20:15 · прогон `20261221-195223_repeat-41-403-220_412a31`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 403, 220 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.688 | 0.429 | 0.500 | — |  | — | — | 0.625 | 861 | 10.000 | 465.900 |
+| linmap@route_krr1_pair_w2_search | 0.781 | 0.500 | 1.000 | — |  | — | — | 0.750 | 861 | 10.000 | 415.900 |
+| linmap@stage | 0.688 | 0.429 | 0.500 | — |  | — | — | 0.562 | 861 | 10.000 | 465.900 |
+| linmap@route_stage | 0.781 | 0.500 | 1.000 | — |  | — | — | 0.656 | 861 | 10.000 | 415.900 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.875 | 0.667 | 1.000 | — |  | — | — | 0.844 | 863 | 10.000 | 428.500 |
+| linmap@route_krr1_pair_w2_search | 0.812 | 0.583 | 0.750 | — |  | — | — | 0.781 | 863 | 10.000 | 431.200 |
+| linmap@stage | 0.875 | 0.667 | 1.000 | — |  | — | — | 0.812 | 863 | 10.000 | 428.500 |
+| linmap@route_stage | 0.812 | 0.583 | 0.750 | — |  | — | — | 0.750 | 863 | 10.000 | 431.200 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 495.100 |
+| linmap@route_krr1_pair_w2_search | 0.594 | 0.125 | 0.625 | — |  | — | — | 0.500 | 869 | 10.000 | 493.900 |
+| linmap@stage | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 495.100 |
+| linmap@route_stage | 0.594 | 0.125 | 0.625 | — |  | — | — | 0.594 | 869 | 10.000 | 493.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 403/220. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 20:36 · прогон `20261221-201501_repeat-41-404-55_313eeb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 404, 55 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.688 | 0.500 | 0.000 | — |  | — | — | 0.500 | 861 | 10.000 | 408.400 |
+| linmap@route_krr1_pair_w2_search | 0.594 | 0.429 | 0.000 | — |  | — | — | 0.469 | 861 | 10.000 | 409.300 |
+| linmap@stage | 0.688 | 0.500 | 0.000 | — |  | — | — | 0.531 | 861 | 10.000 | 408.400 |
+| linmap@route_stage | 0.594 | 0.429 | 0.000 | — |  | — | — | 0.469 | 861 | 10.000 | 409.300 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.625 | 0.333 | 0.500 | — |  | — | — | 0.469 | 863 | 10.000 | 407.100 |
+| linmap@route_krr1_pair_w2_search | 0.625 | 0.333 | 0.500 | — |  | — | — | 0.500 | 863 | 10.000 | 443.300 |
+| linmap@stage | 0.625 | 0.333 | 0.500 | — |  | — | — | 0.562 | 863 | 10.000 | 407.100 |
+| linmap@route_stage | 0.625 | 0.333 | 0.500 | — |  | — | — | 0.562 | 863 | 10.000 | 443.200 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.188 | 0.000 | 0.250 | — |  | — | — | 0.062 | 869 | 10.000 | 496.900 |
+| linmap@route_krr1_pair_w2_search | 0.062 | 0.000 | 0.125 | — |  | — | — | 0.000 | 869 | 10.000 | 517.300 |
+| linmap@stage | 0.188 | 0.000 | 0.250 | — |  | — | — | 0.188 | 869 | 10.000 | 496.900 |
+| linmap@route_stage | 0.062 | 0.000 | 0.125 | — |  | — | — | 0.062 | 869 | 10.000 | 517.300 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 404/55. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 20:52 · прогон `20261221-203623_repeat-41-404-110_5c51f7`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 404, 110 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.656 | 861 | 10.000 | 315.400 |
+| linmap@route_krr1_pair_w2_search | 0.781 | 0.571 | 0.500 | — |  | — | — | 0.656 | 861 | 10.000 | 307.000 |
+| linmap@stage | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.656 | 861 | 10.000 | 315.400 |
+| linmap@route_stage | 0.781 | 0.571 | 0.500 | — |  | — | — | 0.656 | 861 | 10.000 | 307.000 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.719 | 0.417 | 0.750 | — |  | — | — | 0.531 | 863 | 10.000 | 330.900 |
+| linmap@route_krr1_pair_w2_search | 0.719 | 0.417 | 0.750 | — |  | — | — | 0.625 | 863 | 10.000 | 324.600 |
+| linmap@stage | 0.719 | 0.417 | 0.750 | — |  | — | — | 0.625 | 863 | 10.000 | 330.900 |
+| linmap@route_stage | 0.719 | 0.417 | 0.750 | — |  | — | — | 0.625 | 863 | 10.000 | 324.600 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.406 | 0.000 | 0.375 | — |  | — | — | 0.406 | 869 | 10.000 | 349.000 |
+| linmap@route_krr1_pair_w2_search | 0.500 | 0.125 | 0.500 | — |  | — | — | 0.469 | 869 | 10.000 | 476.300 |
+| linmap@stage | 0.406 | 0.000 | 0.375 | — |  | — | — | 0.406 | 869 | 10.000 | 349.000 |
+| linmap@route_stage | 0.500 | 0.125 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 476.300 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 404/110. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 21:17 · прогон `20261221-205258_repeat-41-404-220_412a31`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 404, 220 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.719 | 0.429 | 1.000 | — |  | — | — | 0.594 | 861 | 10.000 | 478.100 |
+| linmap@route_krr1_pair_w2_search | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.750 | 861 | 10.000 | 480.900 |
+| linmap@stage | 0.719 | 0.429 | 1.000 | — |  | — | — | 0.594 | 861 | 10.000 | 478.100 |
+| linmap@route_stage | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.750 | 861 | 10.000 | 480.900 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.719 | 0.417 | 0.500 | — |  | — | — | 0.594 | 863 | 10.000 | 432.700 |
+| linmap@route_krr1_pair_w2_search | 0.625 | 0.333 | 0.500 | — |  | — | — | 0.531 | 863 | 10.000 | 413.700 |
+| linmap@stage | 0.719 | 0.417 | 0.500 | — |  | — | — | 0.656 | 863 | 10.000 | 432.700 |
+| linmap@route_stage | 0.625 | 0.333 | 0.500 | — |  | — | — | 0.562 | 863 | 10.000 | 413.700 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.500 | 0.375 | 0.375 | — |  | — | — | 0.312 | 869 | 10.000 | 477.900 |
+| linmap@route_krr1_pair_w2_search | 0.594 | 0.250 | 0.625 | — |  | — | — | 0.469 | 869 | 10.000 | 508.700 |
+| linmap@stage | 0.500 | 0.375 | 0.375 | — |  | — | — | 0.500 | 869 | 10.000 | 477.900 |
+| linmap@route_stage | 0.594 | 0.250 | 0.625 | — |  | — | — | 0.594 | 869 | 10.000 | 508.700 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 404/220. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 21:35 · прогон `20261221-211749_repeat-41-405-55_313eeb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 405, 55 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 464.600 |
+| linmap@route_krr1_pair_w2_search | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.750 | 861 | 10.000 | 474.500 |
+| linmap@stage | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 464.600 |
+| linmap@route_stage | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.750 | 861 | 10.000 | 474.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.938 | 863 | 10.000 | 486.700 |
+| linmap@route_krr1_pair_w2_search | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.938 | 863 | 10.000 | 502.900 |
+| linmap@stage | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.938 | 863 | 10.000 | 486.700 |
+| linmap@route_stage | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.938 | 863 | 10.000 | 502.900 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 499.200 |
+| linmap@route_krr1_pair_w2_search | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.500 | 869 | 10.000 | 527.100 |
+| linmap@stage | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 499.200 |
+| linmap@route_stage | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 869 | 10.000 | 527.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 405/55. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 21:55 · прогон `20261221-213538_repeat-41-405-110_5c51f7`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 405, 110 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.656 | 861 | 10.000 | 466.600 |
+| linmap@route_krr1_pair_w2_search | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.719 | 861 | 10.000 | 514.000 |
+| linmap@stage | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 466.600 |
+| linmap@route_stage | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.750 | 861 | 10.000 | 514.000 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.938 | 0.833 | 1.000 | — |  | — | — | 0.812 | 863 | 10.000 | 470.400 |
+| linmap@route_krr1_pair_w2_search | 0.938 | 0.833 | 1.000 | — |  | — | — | 0.875 | 863 | 10.000 | 439.100 |
+| linmap@stage | 0.938 | 0.833 | 1.000 | — |  | — | — | 0.875 | 863 | 10.000 | 470.400 |
+| linmap@route_stage | 0.938 | 0.833 | 1.000 | — |  | — | — | 0.875 | 863 | 10.000 | 439.100 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.531 | 0.125 | 0.500 | — |  | — | — | 0.531 | 869 | 10.000 | 560.200 |
+| linmap@route_krr1_pair_w2_search | 0.875 | 0.625 | 0.875 | — |  | — | — | 0.469 | 869 | 10.000 | 495.400 |
+| linmap@stage | 0.531 | 0.125 | 0.500 | — |  | — | — | 0.531 | 869 | 10.000 | 560.200 |
+| linmap@route_stage | 0.875 | 0.625 | 0.875 | — |  | — | — | 0.875 | 869 | 10.000 | 495.400 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 405/110. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-21 23:08 · прогон `20261221-215522_repeat-41-405-220_412a31`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/41_route_stages.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №41. Фиксированный route_krr1_pair_w2_search. Train seed 405, 220 вложенных пар. Перенос 4101 и 4102. Без отбора. Test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 4101
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 309.600 |
+| linmap@route_krr1_pair_w2_search | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.719 | 861 | 10.000 | 303.900 |
+| linmap@stage | 0.812 | 0.571 | 1.000 | — |  | — | — | 0.688 | 861 | 10.000 | 309.600 |
+| linmap@route_stage | 0.875 | 0.714 | 1.000 | — |  | — | — | 0.750 | 861 | 10.000 | 303.900 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.938 | 0.833 | 1.000 | — |  | — | — | 0.812 | 863 | 10.000 | 308.900 |
+| linmap@route_krr1_pair_w2_search | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.875 | 863 | 10.000 | 304.100 |
+| linmap@stage | 0.938 | 0.833 | 1.000 | — |  | — | — | 0.906 | 863 | 10.000 | 308.900 |
+| linmap@route_stage | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.938 | 863 | 10.000 | 304.100 |
+
+**Перенос, empty_catalog (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 351.200 |
+| linmap@route_krr1_pair_w2_search | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 350.300 |
+| linmap@stage | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 351.200 |
+| linmap@route_stage | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 869 | 10.000 | 350.300 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №41 · train 405/220. Фиксированные сравнения. Разведка.
+
+**Следующий шаг:** Сопоставить парные разности по пяти составам. Test закрыт.
+
+---
+
+## 2026-12-22 03:27 · прогон `20261222-030301_audit-44-404-0_f0d052`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/44_lora_audit.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №44 · LoRA 55, состав 404, seed 0, диагностика AdamW. Без отбора.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap', 'baseline', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 4001
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen_4001 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.625 | 0.291 | 0.619 | — |  | — | — | 838 | 10.000 | 304.600 |
+| lora | 0.845 | 0.684 | 0.905 | 0.220 | [+0.145, +0.295] | 60.000 | 16.000 | 838 | 10.000 | 320.700 |
+
+**Перенос, unseen_4001 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.430 | 0.072 | 0.484 | — |  | — | — | 852 | 10.000 | 318.000 |
+| lora | 0.880 | 0.768 | 0.839 | 0.450 | [+0.370, +0.530] | 93.000 | 3.000 | 852 | 10.000 | 327.700 |
+
+**Перенос, seen_4002 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.545 | 0.253 | 0.400 | — |  | — | — | 853 | 10.000 | 317.400 |
+| lora | 0.890 | 0.880 | 0.680 | 0.345 | [+0.280, +0.415] | 71.000 | 2.000 | 853 | 10.000 | 328.600 |
+
+**Перенос, unseen_4002 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.430 | 0.145 | 0.323 | — |  | — | — | 859 | 10.000 | 326.800 |
+| lora | 0.845 | 0.681 | 0.839 | 0.415 | [+0.335, +0.495] | 86.000 | 3.000 | 859 | 10.000 | 333.000 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №44 · LoRA 404/0, проверка ok.
+
+**Следующий шаг:** Сопоставить повторы отдельно. Сохранить исходную оценку №40 и отметить сбой.
+
+---
+
+## 2026-12-22 03:51 · прогон `20261222-032708_audit-44-404-1_487bc8`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/44_lora_audit.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №44 · LoRA 55, состав 404, seed 1, диагностика AdamW. Без отбора.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap', 'baseline', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 1; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 4001
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen_4001 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.625 | 0.291 | 0.619 | — |  | — | — | 838 | 10.000 | 307.400 |
+| lora | 0.855 | 0.696 | 0.857 | 0.230 | [+0.155, +0.305] | 63.000 | 17.000 | 838 | 10.000 | 318.100 |
+
+**Перенос, unseen_4001 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.430 | 0.072 | 0.484 | — |  | — | — | 852 | 10.000 | 307.400 |
+| lora | 0.880 | 0.754 | 0.903 | 0.450 | [+0.365, +0.535] | 94.000 | 4.000 | 852 | 10.000 | 323.300 |
+
+**Перенос, seen_4002 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.545 | 0.253 | 0.400 | — |  | — | — | 853 | 10.000 | 313.700 |
+| lora | 0.920 | 0.907 | 0.800 | 0.375 | [+0.310, +0.445] | 76.000 | 1.000 | 853 | 10.000 | 316.100 |
+
+**Перенос, unseen_4002 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.430 | 0.145 | 0.323 | — |  | — | — | 859 | 10.000 | 309.100 |
+| lora | 0.835 | 0.696 | 0.839 | 0.405 | [+0.320, +0.495] | 87.000 | 6.000 | 859 | 10.000 | 321.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №44 · LoRA 404/1, проверка ok.
+
+**Следующий шаг:** Сопоставить повторы отдельно. Сохранить исходную оценку №40 и отметить сбой.
+
+---
+
+## 2026-12-22 04:18 · прогон `20261222-035130_audit-44-405-0_f0d052`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/44_lora_audit.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №44 · LoRA 55, состав 405, seed 0, диагностика AdamW. Без отбора.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap', 'baseline', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 200; `transfer.seed` = 4001
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen_4001 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.625 | 0.291 | 0.619 | — |  | — | — | 838 | 10.000 | 310.900 |
+| lora | 0.835 | 0.646 | 0.905 | 0.210 | [+0.145, +0.275] | 53.000 | 11.000 | 838 | 10.000 | 326.600 |
+
+**Перенос, unseen_4001 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.430 | 0.072 | 0.484 | — |  | — | — | 852 | 10.000 | 337.800 |
+| lora | 0.885 | 0.768 | 0.871 | 0.455 | [+0.375, +0.535] | 95.000 | 4.000 | 852 | 10.000 | 353.100 |
+
+**Перенос, seen_4002 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.545 | 0.253 | 0.400 | — |  | — | — | 853 | 10.000 | 336.400 |
+| lora | 0.835 | 0.747 | 0.600 | 0.290 | [+0.215, +0.365] | 64.000 | 6.000 | 853 | 10.000 | 600.600 |
+
+**Перенос, unseen_4002 (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| baseline | 0.430 | 0.145 | 0.323 | — |  | — | — | 859 | 10.000 | 652.700 |
+| lora | 0.845 | 0.667 | 0.871 | 0.415 | [+0.335, +0.495] | 85.000 | 2.000 | 859 | 10.000 | 631.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №44 · LoRA 405/0, проверка ok.
+
+**Следующий шаг:** Сопоставить повторы отдельно. Сохранить исходную оценку №40 и отметить сбой.
+
+---
+
+## 2026-12-22 04:40 · прогон `20261222-041855_composition-42-421_01a882`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/42_composition.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №42 · пул 421, префикс против баланса, 55/110/220. Без подбора и test.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.seed` = 4201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.640 | 0.379 | 0.524 | — |  | — | — | 873 | 10.000 | 498.800 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.600 | 0.379 | 0.476 | — |  | — | — | 873 | 10.000 | 541.400 |
+| linmap@balanced_55_pair | 0.590 | 0.379 | 0.476 | — |  | — | — | 873 | 10.000 | 562.400 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.620 | 0.379 | 0.524 | — |  | — | — | 873 | 10.000 | 558.400 |
+| linmap@prefix_110_pair | 0.620 | 0.448 | 0.524 | — |  | — | — | 873 | 10.000 | 523.800 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.690 | 0.483 | 0.571 | — |  | — | — | 873 | 10.000 | 500.600 |
+| linmap@balanced_110_pair | 0.670 | 0.483 | 0.619 | — |  | — | — | 873 | 10.000 | 492.000 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.700 | 0.517 | 0.619 | — |  | — | — | 873 | 10.000 | 492.600 |
+| linmap@prefix_220_pair | 0.690 | 0.414 | 0.619 | — |  | — | — | 873 | 10.000 | 490.000 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.720 | 0.448 | 0.714 | — |  | — | — | 873 | 10.000 | 492.600 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.560 | 0.265 | 0.500 | — |  | — | — | 849 | 10.000 | 446.300 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.640 | 0.353 | 0.500 | — |  | — | — | 849 | 10.000 | 455.100 |
+| linmap@balanced_55_pair | 0.560 | 0.235 | 0.500 | — |  | — | — | 849 | 10.000 | 445.200 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.600 | 0.265 | 0.500 | — |  | — | — | 849 | 10.000 | 446.800 |
+| linmap@prefix_110_pair | 0.660 | 0.265 | 0.625 | — |  | — | — | 849 | 10.000 | 462.200 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.780 | 0.559 | 0.750 | — |  | — | — | 849 | 10.000 | 478.900 |
+| linmap@balanced_110_pair | 0.630 | 0.294 | 0.562 | — |  | — | — | 849 | 10.000 | 481.400 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.650 | 0.353 | 0.562 | — |  | — | — | 849 | 10.000 | 475.200 |
+| linmap@prefix_220_pair | 0.750 | 0.441 | 0.750 | — |  | — | — | 849 | 10.000 | 477.300 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.810 | 0.618 | 0.750 | — |  | — | — | 849 | 10.000 | 490.300 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №42 · объём train и состав в membership.json, общий пул 220.
+
+**Следующий шаг:** Сравнить отбор по составу при одинаковом размере train.
+
+---
+
+## 2026-12-22 05:01 · прогон `20261222-044004_composition-42-422_01a882`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/42_composition.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №42 · пул 422, префикс против баланса, 55/110/220. Без подбора и test.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.seed` = 4201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.550 | 0.379 | 0.333 | — |  | — | — | 873 | 10.000 | 548.400 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.570 | 0.414 | 0.333 | — |  | — | — | 873 | 10.000 | 592.000 |
+| linmap@balanced_55_pair | 0.610 | 0.414 | 0.476 | — |  | — | — | 873 | 10.000 | 595.700 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.580 | 0.345 | 0.429 | — |  | — | — | 873 | 10.000 | 584.100 |
+| linmap@prefix_110_pair | 0.620 | 0.414 | 0.524 | — |  | — | — | 873 | 10.000 | 588.800 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.630 | 0.379 | 0.524 | — |  | — | — | 873 | 10.000 | 584.900 |
+| linmap@balanced_110_pair | 0.650 | 0.586 | 0.476 | — |  | — | — | 873 | 10.000 | 592.600 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.680 | 0.586 | 0.524 | — |  | — | — | 873 | 10.000 | 619.100 |
+| linmap@prefix_220_pair | 0.630 | 0.414 | 0.476 | — |  | — | — | 873 | 10.000 | 546.100 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.680 | 0.448 | 0.619 | — |  | — | — | 873 | 10.000 | 469.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.790 | 0.529 | 0.812 | — |  | — | — | 849 | 10.000 | 456.700 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.810 | 0.588 | 0.750 | — |  | — | — | 849 | 10.000 | 434.500 |
+| linmap@balanced_55_pair | 0.740 | 0.441 | 0.750 | — |  | — | — | 849 | 10.000 | 459.900 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.770 | 0.529 | 0.625 | — |  | — | — | 849 | 10.000 | 413.100 |
+| linmap@prefix_110_pair | 0.840 | 0.647 | 0.812 | — |  | — | — | 849 | 10.000 | 512.800 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.840 | 0.618 | 0.812 | — |  | — | — | 849 | 10.000 | 483.300 |
+| linmap@balanced_110_pair | 0.790 | 0.559 | 0.750 | — |  | — | — | 849 | 10.000 | 493.000 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.750 | 0.500 | 0.625 | — |  | — | — | 849 | 10.000 | 459.400 |
+| linmap@prefix_220_pair | 0.800 | 0.529 | 0.812 | — |  | — | — | 849 | 10.000 | 301.100 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.840 | 0.618 | 0.875 | — |  | — | — | 849 | 10.000 | 301.000 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №42 · объём train и состав в membership.json, общий пул 220.
+
+**Следующий шаг:** Сравнить отбор по составу при одинаковом размере train.
+
+---
+
+## 2026-12-22 05:15 · прогон `20261222-050134_composition-42-423_01a882`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/42_composition.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №42 · пул 423, префикс против баланса, 55/110/220. Без подбора и test.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.seed` = 4201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.690 | 0.483 | 0.619 | — |  | — | — | 873 | 10.000 | 316.100 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.640 | 0.345 | 0.571 | — |  | — | — | 873 | 10.000 | 316.300 |
+| linmap@balanced_55_pair | 0.660 | 0.483 | 0.524 | — |  | — | — | 873 | 10.000 | 316.200 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.690 | 0.448 | 0.619 | — |  | — | — | 873 | 10.000 | 316.200 |
+| linmap@prefix_110_pair | 0.700 | 0.448 | 0.667 | — |  | — | — | 873 | 10.000 | 315.800 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.730 | 0.414 | 0.714 | — |  | — | — | 873 | 10.000 | 316.400 |
+| linmap@balanced_110_pair | 0.710 | 0.414 | 0.714 | — |  | — | — | 873 | 10.000 | 316.100 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.730 | 0.483 | 0.714 | — |  | — | — | 873 | 10.000 | 316.500 |
+| linmap@prefix_220_pair | 0.650 | 0.483 | 0.476 | — |  | — | — | 873 | 10.000 | 316.400 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.680 | 0.414 | 0.667 | — |  | — | — | 873 | 10.000 | 317.700 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.740 | 0.500 | 0.625 | — |  | — | — | 849 | 10.000 | 316.500 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.710 | 0.471 | 0.625 | — |  | — | — | 849 | 10.000 | 316.000 |
+| linmap@balanced_55_pair | 0.660 | 0.353 | 0.562 | — |  | — | — | 849 | 10.000 | 315.300 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.630 | 0.324 | 0.562 | — |  | — | — | 849 | 10.000 | 314.600 |
+| linmap@prefix_110_pair | 0.680 | 0.382 | 0.625 | — |  | — | — | 849 | 10.000 | 313.900 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.670 | 0.412 | 0.562 | — |  | — | — | 849 | 10.000 | 314.200 |
+| linmap@balanced_110_pair | 0.670 | 0.412 | 0.562 | — |  | — | — | 849 | 10.000 | 314.000 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.640 | 0.324 | 0.562 | — |  | — | — | 849 | 10.000 | 313.800 |
+| linmap@prefix_220_pair | 0.750 | 0.529 | 0.688 | — |  | — | — | 849 | 10.000 | 313.900 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.730 | 0.500 | 0.625 | — |  | — | — | 849 | 10.000 | 313.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №42 · объём train и состав в membership.json, общий пул 220.
+
+**Следующий шаг:** Сравнить отбор по составу при одинаковом размере train.
+
+---
+
+## 2026-12-22 05:29 · прогон `20261222-051554_composition-42-424_01a882`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/42_composition.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №42 · пул 424, префикс против баланса, 55/110/220. Без подбора и test.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.seed` = 4201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.640 | 0.241 | 0.714 | — |  | — | — | 873 | 10.000 | 311.700 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.650 | 0.310 | 0.619 | — |  | — | — | 873 | 10.000 | 313.700 |
+| linmap@balanced_55_pair | 0.630 | 0.379 | 0.571 | — |  | — | — | 873 | 10.000 | 311.700 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.650 | 0.448 | 0.571 | — |  | — | — | 873 | 10.000 | 311.800 |
+| linmap@prefix_110_pair | 0.650 | 0.310 | 0.619 | — |  | — | — | 873 | 10.000 | 312.600 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.730 | 0.517 | 0.619 | — |  | — | — | 873 | 10.000 | 311.200 |
+| linmap@balanced_110_pair | 0.700 | 0.448 | 0.667 | — |  | — | — | 873 | 10.000 | 311.200 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.690 | 0.448 | 0.619 | — |  | — | — | 873 | 10.000 | 310.200 |
+| linmap@prefix_220_pair | 0.650 | 0.448 | 0.619 | — |  | — | — | 873 | 10.000 | 310.400 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.680 | 0.414 | 0.667 | — |  | — | — | 873 | 10.000 | 309.600 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.730 | 0.353 | 0.812 | — |  | — | — | 849 | 10.000 | 309.000 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.730 | 0.382 | 0.750 | — |  | — | — | 849 | 10.000 | 308.200 |
+| linmap@balanced_55_pair | 0.740 | 0.382 | 0.750 | — |  | — | — | 849 | 10.000 | 308.400 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.750 | 0.441 | 0.688 | — |  | — | — | 849 | 10.000 | 308.500 |
+| linmap@prefix_110_pair | 0.800 | 0.529 | 0.812 | — |  | — | — | 849 | 10.000 | 308.900 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.830 | 0.588 | 0.875 | — |  | — | — | 849 | 10.000 | 308.400 |
+| linmap@balanced_110_pair | 0.790 | 0.471 | 0.875 | — |  | — | — | 849 | 10.000 | 308.400 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.780 | 0.529 | 0.750 | — |  | — | — | 849 | 10.000 | 308.100 |
+| linmap@prefix_220_pair | 0.740 | 0.412 | 0.750 | — |  | — | — | 849 | 10.000 | 308.200 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.730 | 0.441 | 0.688 | — |  | — | — | 849 | 10.000 | 308.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №42 · объём train и состав в membership.json, общий пул 220.
+
+**Следующий шаг:** Сравнить отбор по составу при одинаковом размере train.
+
+---
+
+## 2026-12-22 05:43 · прогон `20261222-052959_composition-42-425_01a882`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/42_composition.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №42 · пул 425, префикс против баланса, 55/110/220. Без подбора и test.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.seed` = 4201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.650 | 0.138 | 0.762 | — |  | — | — | 873 | 10.000 | 310.300 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.640 | 0.207 | 0.667 | — |  | — | — | 873 | 10.000 | 313.600 |
+| linmap@balanced_55_pair | 0.690 | 0.310 | 0.714 | — |  | — | — | 873 | 10.000 | 312.900 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.670 | 0.310 | 0.667 | — |  | — | — | 873 | 10.000 | 311.200 |
+| linmap@prefix_110_pair | 0.750 | 0.483 | 0.762 | — |  | — | — | 873 | 10.000 | 307.900 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.710 | 0.483 | 0.667 | — |  | — | — | 873 | 10.000 | 308.100 |
+| linmap@balanced_110_pair | 0.750 | 0.552 | 0.714 | — |  | — | — | 873 | 10.000 | 309.100 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.700 | 0.483 | 0.619 | — |  | — | — | 873 | 10.000 | 308.400 |
+| linmap@prefix_220_pair | 0.680 | 0.379 | 0.667 | — |  | — | — | 873 | 10.000 | 308.900 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.700 | 0.448 | 0.667 | — |  | — | — | 873 | 10.000 | 308.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@prefix_55_pair | 0.560 | 0.118 | 0.562 | — |  | — | — | 849 | 10.000 | 307.100 |
+| linmap@prefix_55_route_krr1_pair_w2_search | 0.570 | 0.147 | 0.562 | — |  | — | — | 849 | 10.000 | 308.000 |
+| linmap@balanced_55_pair | 0.600 | 0.176 | 0.625 | — |  | — | — | 849 | 10.000 | 307.900 |
+| linmap@balanced_55_route_krr1_pair_w2_search | 0.610 | 0.206 | 0.625 | — |  | — | — | 849 | 10.000 | 309.800 |
+| linmap@prefix_110_pair | 0.610 | 0.265 | 0.562 | — |  | — | — | 849 | 10.000 | 310.000 |
+| linmap@prefix_110_route_krr1_pair_w2_search | 0.600 | 0.235 | 0.562 | — |  | — | — | 849 | 10.000 | 309.300 |
+| linmap@balanced_110_pair | 0.600 | 0.235 | 0.562 | — |  | — | — | 849 | 10.000 | 307.600 |
+| linmap@balanced_110_route_krr1_pair_w2_search | 0.590 | 0.206 | 0.562 | — |  | — | — | 849 | 10.000 | 308.100 |
+| linmap@prefix_220_pair | 0.620 | 0.324 | 0.500 | — |  | — | — | 849 | 10.000 | 304.100 |
+| linmap@prefix_220_route_krr1_pair_w2_search | 0.630 | 0.324 | 0.562 | — |  | — | — | 849 | 10.000 | 307.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №42 · объём train и состав в membership.json, общий пул 220.
+
+**Следующий шаг:** Сравнить отбор по составу при одинаковом размере train.
+
+---
+
+## 2026-12-22 06:07 · прогон `20261222-054405_guard-43_9b1006`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/43_guard.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `9a98331` (есть незакоммиченные изменения)
+
+**Зачем:** №43 · эпизоды 4301, неподходящие и пустые каталоги 4302/4303, парный контроль 4304.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 55; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 48; `transfer.seed` = 4301
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.792 | 0.600 | 0.750 | — |  | — | — | 0.604 | 839 | 10.000 | 305.000 |
+| stage | 0.792 | 0.600 | 0.750 | — |  | — | — | 0.750 | 839 | 10.000 | 305.000 |
+| off_after_search | 0.792 | 0.600 | 0.750 | — |  | — | — | 0.750 | 839 | 10.000 | 305.000 |
+| guard | 0.792 | 0.600 | 0.750 | — |  | — | — | 0.750 | 839 | 10.000 | 305.000 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.833 | 0.667 | 0.667 | — |  | — | — | 0.583 | 875 | 10.000 | 315.300 |
+| stage | 0.833 | 0.667 | 0.667 | — |  | — | — | 0.708 | 875 | 10.000 | 315.300 |
+| off_after_search | 0.833 | 0.667 | 0.667 | — |  | — | — | 0.688 | 875 | 10.000 | 315.300 |
+| guard | 0.833 | 0.667 | 0.667 | — |  | — | — | 0.708 | 875 | 10.000 | 315.300 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.604 | 0.333 | 0.500 | — |  | — | — | 0.542 | 860 | 10.000 | 353.200 |
+| stage | 0.604 | 0.333 | 0.500 | — |  | — | — | 0.500 | 860 | 10.000 | 353.200 |
+| off_after_search | 0.604 | 0.333 | 0.500 | — |  | — | — | 0.500 | 860 | 10.000 | 353.200 |
+| guard | 0.604 | 0.333 | 0.500 | — |  | — | — | 0.500 | 860 | 10.000 | 353.200 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| linmap@pair | 0.542 | 0.167 | 0.500 | — |  | — | — | 0.542 | 860 | 10.000 | 347.400 |
+| stage | 0.542 | 0.167 | 0.500 | — |  | — | — | 0.500 | 860 | 10.000 | 347.400 |
+| off_after_search | 0.542 | 0.167 | 0.500 | — |  | — | — | 0.542 | 860 | 10.000 | 347.400 |
+| guard | 0.542 | 0.167 | 0.500 | — |  | — | — | 0.542 | 860 | 10.000 | 347.400 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** Проверка допуска вмешательства после поиска, отдельный учёт заказов и нарушений.
+
+**Следующий шаг:** Сравнить guard и stage, исключить выигрыш за счёт отказов.
+
+---
+
+## 2026-12-22 13:45 · №45–48 · протокол
+
+Проверяем порог по validation и две карты после поиска, отдельную поправку перед item, отбор пар и ансамбли. №45–46 на 110 парах. В №47–48 используем pair_w2_search и пять новых пулов, 55/110/220. Контроли, тайминги и план IJCAI в docs/IJCAI_2027.md. Перенос служит только для оценки. Финальный test закрыт.

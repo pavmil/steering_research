@@ -51,9 +51,9 @@ def fetch(url, dest, expected):
 
 
 if __name__=="__main__":
-    if "52" in sys.argv[1:]:
+    if {"52","57","58"} & set(sys.argv[1:]):
         fetch(f"https://codeload.github.com/microsoft/ToolTalk/zip/{TALK}",ROOT/"tooltalk.zip",ZIP)
-    if {"51","52"} & set(sys.argv[1:]):
+    if {"51","52","56"} & set(sys.argv[1:]):
         for file,expected in FILES.items():
             fetch(f"https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct/resolve/{REV}/{file}",
                   ROOT/"smol"/file,expected)

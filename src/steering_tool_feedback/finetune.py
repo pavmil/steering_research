@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import copy
+import math
 import random
 import time
 from typing import Any
@@ -69,7 +70,7 @@ def train_lora(model: Any, device: str, examples: list[tuple[list[int], list[int
     epoch_losses: list[float] = []
     n_tokens = 0
     with torch.enable_grad():
-        for _ in range(epochs):
+        for epoch in range(epochs):
             order = list(range(len(examples)))
             rng.shuffle(order)
             losses = []
@@ -81,11 +82,22 @@ def train_lora(model: Any, device: str, examples: list[tuple[list[int], list[int
                 logits = out.logits[0, :-1].float()
                 tgt = torch.tensor(target, dtype=torch.long, device=device)
                 loss = torch.nn.functional.cross_entropy(logits, tgt)
+                value = float(loss.detach())
+                where = (f"epoch={epoch+1}, example={j+1}, train_index={i}, "
+                         f"seed={cfg.seed}, dtype={cfg.train_dtype}")
+                if not math.isfinite(value):
+                    raise FloatingPointError(f"nonfinite LoRA loss ({where})")
                 (loss / cfg.grad_accum).backward()
-                losses.append(float(loss.detach()))
+                losses.append(value)
                 n_tokens += len(prompt_ids) + len(target)
                 if (j + 1) % cfg.grad_accum == 0 or j == len(order) - 1:
+                    grads = [p.grad.detach().reshape(-1) for p in params if p.grad is not None]
+                    if not grads or not torch.isfinite(torch.cat(grads)).all().item():
+                        raise FloatingPointError(f"missing or nonfinite LoRA gradients ({where})")
+                    del grads
                     opt.step()
+                    if not torch.isfinite(torch.cat([p.detach().reshape(-1) for p in params])).all().item():
+                        raise FloatingPointError(f"nonfinite LoRA weights ({where})")
                     opt.zero_grad(set_to_none=True)
             epoch_losses.append(float(sum(losses) / len(losses)))
     pm.save_pretrained(out_dir)

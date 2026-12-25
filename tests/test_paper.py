@@ -121,3 +121,39 @@ def test_real_executor_generated_calls(monkeypatch):
         rows = [D.dialog(None,ex,doc,tools,{},None,None,"baseline",{}) for doc in docs.values()]
         assert len(rows)==78 and sum(r["predictions"] for r in rows)==230
         assert all(r["caps"]==0 and r["invalid"]==0 for r in rows)
+
+
+def test_tooltalk_precision(root):
+    for n in (59,63):
+        e = C.experiment(n,"mock",root,"check",64)
+        assert e.cfg.lora.train_dtype=="bfloat16"
+        assert e.cfg.lora.seed==5901 and e.cfg.lora.grid==[{"lr":.0003,"epochs":2}]
+
+
+@pytest.mark.parametrize("failure",["loss","gradients","weights"])
+def test_nonfinite_lora_never_saved(tmp_path,monkeypatch,failure):
+    torch = pytest.importorskip("torch")
+    pytest.importorskip("peft")
+    from conftest import make_tiny_llama
+    from steering_tool_feedback.config import LoraCfg
+    from steering_tool_feedback.finetune import train_lora
+
+    model = make_tiny_llama(vocab=64)
+    cfg = LoraCfg(grad_accum=1,seed=5901)
+    original_loss = torch.nn.functional.cross_entropy
+    original_step = torch.optim.AdamW.step
+    def loss(*args,**kwargs):
+        value = original_loss(*args,**kwargs)
+        if failure=="gradients":
+            value.register_hook(lambda grad:grad*float("nan"))
+        return value*float("nan") if failure=="loss" else value
+    def step(opt,*args,**kwargs):
+        assert failure=="weights", "invalid gradients reached AdamW"
+        original_step(opt,*args,**kwargs)
+        opt.param_groups[0]["params"][0].detach().fill_(float("nan"))
+    monkeypatch.setattr(torch.nn.functional,"cross_entropy",loss)
+    monkeypatch.setattr(torch.optim.AdamW,"step",step)
+    dest = tmp_path/"adapter"
+    with pytest.raises(FloatingPointError,match=f"{failure} .*epoch=1, example=1, train_index=0, seed=5901"):
+        train_lora(model,"cpu",[([1,2,3],[4,5])],cfg,.0003,2,str(dest))
+    assert not dest.exists()

@@ -34,7 +34,9 @@ def experiment(n,model,root,tag,size,seed=5901,cls=N.Guard):
     cfg.notes = f"№{n}, {tag}. Разведка. Test закрыт."
     if n!=62:
         cfg.decision.mode = "generate"
-        cfg.lora.train_dtype = "float16"
+        # Wider exponent range for both ToolTalk training and fresh cost runs.
+        # Evaluation still uses the original model dtype.
+        cfg.lora.train_dtype = "bfloat16"
         cfg.lora.seed = seed
         cfg.data.extra_train_pairs = 0
         cfg.eval.methods.append("lora")

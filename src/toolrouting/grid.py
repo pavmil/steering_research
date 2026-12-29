@@ -79,6 +79,28 @@ def bank_for(e,train,out,code,fold,adapter,resume):
     return fresh
 
 
+def weights_folder(e,out,key,train,signature,resume):
+    """Reuse training only across decoding changes. Never reuse old predictions."""
+    folder = out/("weights_"+key[0])
+    folder.mkdir(exist_ok=True)
+    if resume:
+        # Same key as A.adapter_checkpoint, which also verifies both files.
+        token = sha([N.F.fingerprint(),e.cfg.hash(),e.backend.model_key,T.DIGEST,train])
+        marker = "adapter_"+token+".json"
+        for path in sorted(out.glob("weights_*/"+marker)):
+            run = json.loads(path.read_text())["run_id"]
+            if Path(run).name!=run:
+                raise ValueError("invalid adapter run")
+            protocol = e.store.results/"runs"/run/"protocol.json"
+            if not protocol.is_file():
+                continue
+            old = json.loads(protocol.read_text())
+            current = json.loads((e.dir/"protocol.json").read_text())
+            if old["split"]==signature and all(old.get(k)==v for k,v in current.items() if k!="version"):
+                return path.parent
+    return folder
+
+
 def block(number,model,root,fold,pool,test,n,seed,out,key,resume):
     started = perf_counter()
     adapted = seed!=0
@@ -93,9 +115,9 @@ def block(number,model,root,fold,pool,test,n,seed,out,key,resume):
             adapter = old_adapter(e,fold,signature)
         reused = adapter is not None
         if not reused:
-            folder = out/("weights_"+key[0])
-            folder.mkdir(exist_ok=True)
+            folder = weights_folder(e,out,key,train,signature,resume)
             adapter,seconds = A.adapter_checkpoint(e,train,folder,resume)
+            reused = (e.dir/"reused_adapter.json").is_file()
     bank = bank_for(e,train,out,key[0],fold,adapter,resume)
     start = perf_counter()
     gates,maps = I.train_maps(e,bank,n)
@@ -122,7 +144,7 @@ def block(number,model,root,fold,pool,test,n,seed,out,key,resume):
         p = e.backend.prompt(m,None,T.tools())
         cache = {}
         for mode,tag in zip(modes,names):
-            result = I.reuse(mode,cache,getattr(e.backend,"respond_id",-1)) if model!="mock" else None
+            result = I.reuse(mode,cache,e.backend.respond_id,e.backend.stop_prefix_ids) if model!="mock" else None
             shortcut = result is not None
             if result is None:
                 result = I.predict(e,p,gates,maps,mode,adapter=adapter)

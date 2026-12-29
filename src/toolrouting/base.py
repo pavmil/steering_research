@@ -120,6 +120,23 @@ def make(n,model,root,tag,size,seed=5901,cls=N.Guard):
     return e
 
 
+def stop_prefix_ids(tok,canonical,tool_ids):
+    """Cover every possible first piece of respond, including res + pond.
+
+    The ToolTalk tokenizers are byte-level BPE. The ASCII pieces are literals
+    in the vocabulary. The name starts immediately after a JSON opening quote.
+    """
+    prefixes = {T.STOP[:n] for n in range(1,len(T.STOP)+1)}
+    if any(name.startswith(T.STOP[0]) for name in T.NAMES):
+        raise ValueError("respond and tool prefixes overlap")
+    vocab = tok.get_vocab()
+    ids = {i for piece,i in vocab.items()
+           if piece in prefixes or piece.startswith(T.STOP+'"')}
+    if canonical not in ids or vocab.get(T.STOP[0]) not in ids or ids.intersection(tool_ids):
+        raise ValueError("unsupported tokenization of respond")
+    return tuple(sorted(ids))
+
+
 def prepare(e,train,test,fold):
     signature = C.prepare(e,train,test,fold)
     model = e.cfg.model.name
@@ -133,5 +150,6 @@ def prepare(e,train,test,fold):
         if ids[-1] in ids[:-1]:
             raise ValueError("respond first token aliases another tool")
         be.respond_id = ids[-1]
+        be.stop_prefix_ids = stop_prefix_ids(be.tok,ids[-1],ids[:-1])
         be.respond_tokens = A.train_example(be,p,T.STOP)[1]
     return signature

@@ -12933,3 +12933,4773 @@ A — разнообразие с ансамблем, B — разнообраз
 ## 2026-12-26 18:14 · №64–71 · протокол
 
 Новые разведочные серии по ToolTalk и симулятору вынесены в src/toolrouting. Приоритет Qwen2.5. Сравнить один и два прохода, бинарную остановку с картами и LoRA, размеры 16/32/64 и три дополнительные модели. Для симулятора проверить первый шаг в сочетании с завершением. Повторить сопоставимые оценки №59 и №62, сверить в №71. Веса №59 на 64 решениях допускаются при совпадении конфигурации и контрольных сумм. Скорость измерять отдельно. Подробности в docs/ROUTES.md. Финальный test закрыт.
+
+---
+
+## 2026-12-26 19:54 · прогон `20261226-165109_paper-61-Qwen2.5-3B-Instruct-f1-s5901_b1f49e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/61_dialogues.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `f50603e` (есть незакоммиченные изменения)
+
+**Зачем:** №61, f1-s5901. Разведка. Test закрыт. ToolTalk. Протокол и хеш разбиения в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №61 · 26 диалогов, предыдущие ходы эталонные, API локальные.
+
+**Следующий шаг:** Сопоставить ошибки выбора, аргументов и лишние действия.
+
+---
+
+## 2026-12-26 23:18 · прогон `20261226-195457_paper-61-Qwen2.5-3B-Instruct-f2-s5901_b1f49e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/61_dialogues.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №61, f2-s5901. Разведка. Test закрыт. ToolTalk. Протокол и хеш разбиения в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №61 · 26 диалогов, предыдущие ходы эталонные, API локальные.
+
+**Следующий шаг:** Сопоставить ошибки выбора, аргументов и лишние действия.
+
+---
+
+## 2026-12-27 00:34 · №72 · план
+
+После №61 проверяем бинарную маршрутизацию, защиту от точного повтора и повторную генерацию с картой остановки на тех же 78 диалогах каждой Qwen. Проверяем успех, пропуски, ошибки аргументов и фактические повторы. База пересчитывается, четыре контроля из №61. Протокол в docs/DIALOGUE72.md. Финальный test закрыт.
+
+---
+
+## 2026-12-27 19:49 · №64 · исправление
+
+Прогон 20261227-184213_routes-64-Qwen2.5-3B-Instruct-f0_2fbaf2 остановился до первого блока. При отложенной проверке остановки Transformers на MPS выполняет дополнительный вызов lm_head. Для binary и binary_single ограничиваем только токены respond. На одном примере Qwen2.5 с прежней картой воспроизвели сбой и после исправления проверили остановку и продолжение в обоих режимах. №64 нужен повтор, прежние серии №59–63 не затронуты.
+
+---
+
+## 2026-12-27 20:15 · прогон `20261227-195010_routes-64-Qwen2.5-3B-Instruct-f0_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/64_inline_check.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №64, f0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №64 · фактические ответы и время двух реализаций на одинаковых входах.
+
+**Следующий шаг:** Проверить расхождения по каждому ID до вывода об эквивалентности.
+
+---
+
+## 2026-12-27 20:30 · прогон `20261227-201530_routes-64-Qwen3-1.7B-f0_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/64_inline_check.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №64, f0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №64 · фактические ответы и время двух реализаций на одинаковых входах.
+
+**Следующий шаг:** Проверить расхождения по каждому ID до вывода об эквивалентности.
+
+---
+
+## 2026-12-27 20:39 · прогон `20261227-203052_routes-65-Qwen2.5-3B-Instruct-f0-n16-s0_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-27 20:49 · прогон `20261227-203955_routes-65-Qwen2.5-3B-Instruct-f0-n16-s5901_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 00:47 · №65 · исправление маски
+
+Разбиение 0 на 16 примерах, seed 5902, решение 25. Воспроизведено на MPS с сохранённой LoRA. Qwen2.5 обошла запрет respond токенами res + pond. В №64–66, №68–70 и №72 блокируем все первые части respond в ветке продолжения. Контроль согласованности остаётся включён. Ранее полученные оценки №64 и №65 требуют повтора. Сводки до исправления в results/ijcai/before_65_stop_fix, исходные блоки оставлены в своих каталогах. Адаптеры LoRA прошли проверку и подходят для повторного использования. Прогоны не перезапускались.
+
+---
+
+## 2026-12-28 05:10 · прогон `20261228-044455_routes-64-Qwen2.5-3B-Instruct-f0_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/64_inline_check.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №64, f0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №64 · фактические ответы и время двух реализаций на одинаковых входах.
+
+**Следующий шаг:** Проверить расхождения по каждому ID до вывода об эквивалентности.
+
+---
+
+## 2026-12-28 05:26 · прогон `20261228-051100_routes-64-Qwen3-1.7B-f0_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/64_inline_check.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №64, f0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №64 · фактические ответы и время двух реализаций на одинаковых входах.
+
+**Следующий шаг:** Проверить расхождения по каждому ID до вывода об эквивалентности.
+
+---
+
+## 2026-12-28 05:35 · прогон `20261228-052634_routes-65-Qwen2.5-3B-Instruct-f0-n16-s0_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 05:39 · прогон `20261228-053552_routes-65-Qwen2.5-3B-Instruct-f0-n16-s5901_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 05:43 · прогон `20261228-053957_routes-65-Qwen2.5-3B-Instruct-f0-n16-s5902_fc4322`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 05:53 · прогон `20261228-054358_routes-65-Qwen2.5-3B-Instruct-f0-n32-s0_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 06:09 · прогон `20261228-055305_routes-65-Qwen2.5-3B-Instruct-f0-n32-s5901_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 06:26 · прогон `20261228-060947_routes-65-Qwen2.5-3B-Instruct-f0-n32-s5902_fc4322`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 06:36 · прогон `20261228-062631_routes-65-Qwen2.5-3B-Instruct-f0-n64-s0_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 06:44 · прогон `20261228-063639_routes-65-Qwen2.5-3B-Instruct-f0-n64-s5901_2fbaf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 06:52 · прогон `20261228-064448_routes-65-Qwen2.5-3B-Instruct-f0-n64-s5902_fc4322`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f0-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 07:04 · прогон `20261228-065247_routes-65-Qwen2.5-3B-Instruct-f1-n16-s0_a39675`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 07:14 · прогон `20261228-070407_routes-65-Qwen2.5-3B-Instruct-f1-n16-s5901_a39675`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 07:24 · прогон `20261228-071442_routes-65-Qwen2.5-3B-Instruct-f1-n16-s5902_860d86`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 07:35 · прогон `20261228-072454_routes-65-Qwen2.5-3B-Instruct-f1-n32-s0_a39675`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 07:53 · прогон `20261228-073551_routes-65-Qwen2.5-3B-Instruct-f1-n32-s5901_a39675`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 08:10 · прогон `20261228-075315_routes-65-Qwen2.5-3B-Instruct-f1-n32-s5902_860d86`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 08:22 · прогон `20261228-081029_routes-65-Qwen2.5-3B-Instruct-f1-n64-s0_a39675`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 08:30 · прогон `20261228-082238_routes-65-Qwen2.5-3B-Instruct-f1-n64-s5901_a39675`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 08:39 · прогон `20261228-083054_routes-65-Qwen2.5-3B-Instruct-f1-n64-s5902_860d86`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f1-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 08:47 · прогон `20261228-083910_routes-65-Qwen2.5-3B-Instruct-f2-n16-s0_aa0c87`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 08:56 · прогон `20261228-084712_routes-65-Qwen2.5-3B-Instruct-f2-n16-s5901_aa0c87`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 09:05 · прогон `20261228-085639_routes-65-Qwen2.5-3B-Instruct-f2-n16-s5902_8e8af5`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 16, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 09:13 · прогон `20261228-090550_routes-65-Qwen2.5-3B-Instruct-f2-n32-s0_aa0c87`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 09:29 · прогон `20261228-091350_routes-65-Qwen2.5-3B-Instruct-f2-n32-s5901_aa0c87`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 09:45 · прогон `20261228-092950_routes-65-Qwen2.5-3B-Instruct-f2-n32-s5902_8e8af5`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 32, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 09:55 · прогон `20261228-094554_routes-65-Qwen2.5-3B-Instruct-f2-n64-s0_aa0c87`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 10:02 · прогон `20261228-095511_routes-65-Qwen2.5-3B-Instruct-f2-n64-s5901_aa0c87`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 10:09 · прогон `20261228-100234_routes-65-Qwen2.5-3B-Instruct-f2-n64-s5902_8e8af5`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/65_qwen25_grid.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №65, f2-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №65 · Qwen/Qwen2.5-3B-Instruct · train 64, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 10:56 · прогон `20261228-101002_routes-67-Qwen2.5-3B-Instruct-d621_31f23a`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d621. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.219 | 0.000 | 0.429 | — |  | — | — | 0.219 | 869 | 10.000 | 407.200 |
+| native_Dstop | 0.219 | 0.000 | 0.429 | — |  | — | — | 0.219 | 869 | 10.000 | 407.200 |
+| native_binary | 0.219 | 0.000 | 0.429 | — |  | — | — | 0.219 | 869 | 10.000 | 407.200 |
+| restrict_D | 0.594 | 0.000 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_Dstop | 0.594 | 0.000 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_binary | 0.594 | 0.000 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.444 | 0.571 | — |  | — | — | 0.375 | 869 | 1.000 | 1542.900 |
+| head_Dstop | 0.688 | 0.444 | 0.571 | — |  | — | — | 0.375 | 869 | 1.000 | 1542.900 |
+| head_binary | 0.688 | 0.444 | 0.571 | — |  | — | — | 0.562 | 869 | 1.000 | 1542.900 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.281 | 0.000 | 0.400 | — |  | — | — | 0.281 | 875 | 10.000 | 405.200 |
+| native_Dstop | 0.281 | 0.000 | 0.400 | — |  | — | — | 0.281 | 875 | 10.000 | 405.200 |
+| native_binary | 0.281 | 0.000 | 0.400 | — |  | — | — | 0.281 | 875 | 10.000 | 405.200 |
+| restrict_D | 0.781 | 0.364 | 1.000 | — |  | — | — | 0.531 | 875 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.364 | 1.000 | — |  | — | — | 0.531 | 875 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.364 | 1.000 | — |  | — | — | 0.688 | 875 | 1.000 | 0.000 |
+| head_D | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.375 | 875 | 1.000 | 1603.100 |
+| head_Dstop | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.375 | 875 | 1.000 | 1603.100 |
+| head_binary | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.594 | 875 | 1.000 | 1603.100 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 473.500 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 473.500 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 473.500 |
+| restrict_D | 0.812 | 0.500 | 0.875 | — |  | — | — | 0.469 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.812 | 0.500 | 0.875 | — |  | — | — | 0.562 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.812 | 0.500 | 0.875 | — |  | — | — | 0.812 | 861 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.250 | 0.750 | — |  | — | — | 0.219 | 861 | 1.000 | 1648.200 |
+| head_Dstop | 0.688 | 0.250 | 0.750 | — |  | — | — | 0.312 | 861 | 1.000 | 1648.200 |
+| head_binary | 0.688 | 0.250 | 0.750 | — |  | — | — | 0.656 | 861 | 1.000 | 1648.200 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 468.800 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 468.800 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 468.800 |
+| restrict_D | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.500 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.500 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.844 | 861 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.250 | 0.750 | — |  | — | — | 0.250 | 861 | 1.000 | 1643.200 |
+| head_Dstop | 0.688 | 0.250 | 0.750 | — |  | — | — | 0.250 | 861 | 1.000 | 1643.200 |
+| head_binary | 0.688 | 0.250 | 0.750 | — |  | — | — | 0.688 | 861 | 1.000 | 1643.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 11:43 · прогон `20261228-105637_routes-67-Qwen2.5-3B-Instruct-d622_31f23a`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d622. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.125 | 0.000 | 0.143 | — |  | — | — | 0.125 | 869 | 10.000 | 410.300 |
+| native_Dstop | 0.125 | 0.000 | 0.143 | — |  | — | — | 0.125 | 869 | 10.000 | 410.300 |
+| native_binary | 0.125 | 0.000 | 0.143 | — |  | — | — | 0.125 | 869 | 10.000 | 410.300 |
+| restrict_D | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.656 | 869 | 1.000 | 0.000 |
+| head_D | 0.812 | 0.556 | 0.857 | — |  | — | — | 0.469 | 869 | 1.000 | 1570.100 |
+| head_Dstop | 0.812 | 0.556 | 0.857 | — |  | — | — | 0.469 | 869 | 1.000 | 1570.100 |
+| head_binary | 0.812 | 0.556 | 0.857 | — |  | — | — | 0.625 | 869 | 1.000 | 1570.100 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.312 | 0.000 | 0.600 | — |  | — | — | 0.250 | 875 | 10.000 | 405.200 |
+| native_Dstop | 0.312 | 0.000 | 0.600 | — |  | — | — | 0.250 | 875 | 10.000 | 405.200 |
+| native_binary | 0.312 | 0.000 | 0.600 | — |  | — | — | 0.281 | 875 | 10.000 | 405.200 |
+| restrict_D | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.531 | 875 | 1.000 | 0.000 |
+| restrict_Dstop | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.531 | 875 | 1.000 | 0.000 |
+| restrict_binary | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.688 | 875 | 1.000 | 0.000 |
+| head_D | 0.625 | 0.273 | 0.600 | — |  | — | — | 0.250 | 875 | 1.000 | 1603.400 |
+| head_Dstop | 0.625 | 0.273 | 0.600 | — |  | — | — | 0.250 | 875 | 1.000 | 1603.400 |
+| head_binary | 0.625 | 0.273 | 0.600 | — |  | — | — | 0.406 | 875 | 1.000 | 1603.400 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 475.300 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 475.300 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 475.300 |
+| restrict_D | 0.781 | 0.500 | 0.750 | — |  | — | — | 0.406 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.500 | 0.750 | — |  | — | — | 0.500 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.500 | 0.750 | — |  | — | — | 0.781 | 861 | 1.000 | 0.000 |
+| head_D | 0.625 | 0.250 | 0.625 | — |  | — | — | 0.125 | 861 | 1.000 | 1655.200 |
+| head_Dstop | 0.625 | 0.250 | 0.625 | — |  | — | — | 0.219 | 861 | 1.000 | 1655.200 |
+| head_binary | 0.625 | 0.250 | 0.625 | — |  | — | — | 0.625 | 861 | 1.000 | 1655.200 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 471.100 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 471.100 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 471.100 |
+| restrict_D | 0.812 | 0.750 | 0.750 | — |  | — | — | 0.438 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.812 | 0.750 | 0.750 | — |  | — | — | 0.438 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.812 | 0.750 | 0.750 | — |  | — | — | 0.812 | 861 | 1.000 | 0.000 |
+| head_D | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1649.600 |
+| head_Dstop | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1649.600 |
+| head_binary | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 861 | 1.000 | 1649.600 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 12:30 · прогон `20261228-114354_routes-67-Qwen2.5-3B-Instruct-d623_31f23a`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d623. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.188 | 0.000 | 0.286 | — |  | — | — | 0.188 | 869 | 10.000 | 409.400 |
+| native_Dstop | 0.188 | 0.000 | 0.286 | — |  | — | — | 0.188 | 869 | 10.000 | 409.400 |
+| native_binary | 0.188 | 0.000 | 0.286 | — |  | — | — | 0.188 | 869 | 10.000 | 409.400 |
+| restrict_D | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.656 | 869 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.444 | 0.571 | — |  | — | — | 0.375 | 869 | 1.000 | 1564.800 |
+| head_Dstop | 0.688 | 0.444 | 0.571 | — |  | — | — | 0.375 | 869 | 1.000 | 1564.800 |
+| head_binary | 0.688 | 0.444 | 0.571 | — |  | — | — | 0.562 | 869 | 1.000 | 1564.800 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.250 | 0.000 | 0.400 | — |  | — | — | 0.250 | 875 | 10.000 | 405.200 |
+| native_Dstop | 0.250 | 0.000 | 0.400 | — |  | — | — | 0.250 | 875 | 10.000 | 405.200 |
+| native_binary | 0.250 | 0.000 | 0.400 | — |  | — | — | 0.250 | 875 | 10.000 | 405.200 |
+| restrict_D | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.562 | 875 | 1.000 | 0.000 |
+| restrict_Dstop | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.562 | 875 | 1.000 | 0.000 |
+| restrict_binary | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.719 | 875 | 1.000 | 0.000 |
+| head_D | 0.750 | 0.364 | 0.800 | — |  | — | — | 0.375 | 875 | 1.000 | 1601.000 |
+| head_Dstop | 0.750 | 0.364 | 0.800 | — |  | — | — | 0.375 | 875 | 1.000 | 1601.000 |
+| head_binary | 0.750 | 0.364 | 0.800 | — |  | — | — | 0.594 | 875 | 1.000 | 1601.000 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 474.300 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 474.300 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 474.300 |
+| restrict_D | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.469 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.594 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.844 | 861 | 1.000 | 0.000 |
+| head_D | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.062 | 861 | 1.000 | 1650.900 |
+| head_Dstop | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.188 | 861 | 1.000 | 1650.900 |
+| head_binary | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.531 | 861 | 1.000 | 1650.900 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.200 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.200 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.200 |
+| restrict_D | 0.781 | 0.625 | 0.750 | — |  | — | — | 0.438 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.625 | 0.750 | — |  | — | — | 0.438 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.625 | 0.750 | — |  | — | — | 0.781 | 861 | 1.000 | 0.000 |
+| head_D | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1625.200 |
+| head_Dstop | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1625.200 |
+| head_binary | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 861 | 1.000 | 1625.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 13:18 · прогон `20261228-123015_routes-67-Qwen2.5-3B-Instruct-d624_31f23a`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d624. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.219 | 0.000 | 0.429 | — |  | — | — | 0.219 | 869 | 10.000 | 406.700 |
+| native_Dstop | 0.219 | 0.000 | 0.429 | — |  | — | — | 0.219 | 869 | 10.000 | 406.700 |
+| native_binary | 0.219 | 0.000 | 0.429 | — |  | — | — | 0.219 | 869 | 10.000 | 406.700 |
+| restrict_D | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.656 | 869 | 1.000 | 0.000 |
+| head_D | 0.656 | 0.333 | 0.571 | — |  | — | — | 0.375 | 869 | 1.000 | 1523.200 |
+| head_Dstop | 0.656 | 0.333 | 0.571 | — |  | — | — | 0.375 | 869 | 1.000 | 1523.200 |
+| head_binary | 0.656 | 0.333 | 0.571 | — |  | — | — | 0.531 | 869 | 1.000 | 1523.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.312 | 0.091 | 0.400 | — |  | — | — | 0.281 | 875 | 10.000 | 406.200 |
+| native_Dstop | 0.312 | 0.091 | 0.400 | — |  | — | — | 0.281 | 875 | 10.000 | 406.200 |
+| native_binary | 0.312 | 0.091 | 0.400 | — |  | — | — | 0.312 | 875 | 10.000 | 406.200 |
+| restrict_D | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.562 | 875 | 1.000 | 0.000 |
+| restrict_Dstop | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.562 | 875 | 1.000 | 0.000 |
+| restrict_binary | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.719 | 875 | 1.000 | 0.000 |
+| head_D | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.375 | 875 | 1.000 | 1549.400 |
+| head_Dstop | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.375 | 875 | 1.000 | 1549.400 |
+| head_binary | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.562 | 875 | 1.000 | 1549.400 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 467.900 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 467.900 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 467.900 |
+| restrict_D | 0.906 | 0.625 | 1.000 | — |  | — | — | 0.469 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.906 | 0.625 | 1.000 | — |  | — | — | 0.562 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.906 | 0.625 | 1.000 | — |  | — | — | 0.875 | 861 | 1.000 | 0.000 |
+| head_D | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.062 | 861 | 1.000 | 1627.100 |
+| head_Dstop | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.156 | 861 | 1.000 | 1627.100 |
+| head_binary | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.531 | 861 | 1.000 | 1627.100 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 467.400 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 467.400 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 467.400 |
+| restrict_D | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.500 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.500 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.938 | 861 | 1.000 | 0.000 |
+| head_D | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1607.100 |
+| head_Dstop | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1607.100 |
+| head_binary | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 861 | 1.000 | 1607.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 14:04 · прогон `20261228-131805_routes-67-Qwen2.5-3B-Instruct-d625_31f23a`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d625. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.188 | 0.000 | 0.286 | — |  | — | — | 0.188 | 869 | 10.000 | 406.500 |
+| native_Dstop | 0.188 | 0.000 | 0.286 | — |  | — | — | 0.188 | 869 | 10.000 | 406.500 |
+| native_binary | 0.188 | 0.000 | 0.286 | — |  | — | — | 0.188 | 869 | 10.000 | 406.500 |
+| restrict_D | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.222 | 0.714 | — |  | — | — | 0.656 | 869 | 1.000 | 0.000 |
+| head_D | 0.875 | 0.778 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 1525.200 |
+| head_Dstop | 0.875 | 0.778 | 0.714 | — |  | — | — | 0.594 | 869 | 1.000 | 1525.200 |
+| head_binary | 0.875 | 0.778 | 0.714 | — |  | — | — | 0.750 | 869 | 1.000 | 1525.200 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.250 | 0.000 | 0.400 | — |  | — | — | 0.250 | 875 | 10.000 | 406.800 |
+| native_Dstop | 0.250 | 0.000 | 0.400 | — |  | — | — | 0.250 | 875 | 10.000 | 406.800 |
+| native_binary | 0.250 | 0.000 | 0.400 | — |  | — | — | 0.250 | 875 | 10.000 | 406.800 |
+| restrict_D | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.531 | 875 | 1.000 | 0.000 |
+| restrict_Dstop | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.531 | 875 | 1.000 | 0.000 |
+| restrict_binary | 0.750 | 0.273 | 1.000 | — |  | — | — | 0.688 | 875 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.281 | 875 | 1.000 | 1564.700 |
+| head_Dstop | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.281 | 875 | 1.000 | 1564.700 |
+| head_binary | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.469 | 875 | 1.000 | 1564.700 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.700 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.700 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.700 |
+| restrict_D | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.469 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.562 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.844 | 0.625 | 0.875 | — |  | — | — | 0.844 | 861 | 1.000 | 0.000 |
+| head_D | 0.531 | 0.125 | 0.500 | — |  | — | — | 0.062 | 861 | 1.000 | 1619.900 |
+| head_Dstop | 0.531 | 0.125 | 0.500 | — |  | — | — | 0.156 | 861 | 1.000 | 1619.900 |
+| head_binary | 0.531 | 0.125 | 0.500 | — |  | — | — | 0.531 | 861 | 1.000 | 1619.900 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.500 |
+| native_Dstop | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.500 |
+| native_binary | 0.000 | 0.000 | 0.000 | — |  | — | — | 0.000 | 861 | 10.000 | 469.500 |
+| restrict_D | 0.781 | 0.625 | 0.750 | — |  | — | — | 0.438 | 861 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.625 | 0.750 | — |  | — | — | 0.438 | 861 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.625 | 0.750 | — |  | — | — | 0.781 | 861 | 1.000 | 0.000 |
+| head_D | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1613.200 |
+| head_Dstop | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.156 | 861 | 1.000 | 1613.200 |
+| head_binary | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 861 | 1.000 | 1613.200 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 14:31 · прогон `20261228-140449_routes-67-Qwen3-1.7B-d621_46aebb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d621. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.656 | 0.333 | 0.714 | — |  | — | — | 0.656 | 865 | 10.000 | 302.500 |
+| native_Dstop | 0.656 | 0.333 | 0.714 | — |  | — | — | 0.656 | 865 | 10.000 | 302.500 |
+| native_binary | 0.656 | 0.333 | 0.714 | — |  | — | — | 0.656 | 865 | 10.000 | 302.500 |
+| restrict_D | 0.688 | 0.333 | 0.571 | — |  | — | — | 0.656 | 865 | 1.000 | 0.000 |
+| restrict_Dstop | 0.688 | 0.333 | 0.571 | — |  | — | — | 0.656 | 865 | 1.000 | 0.000 |
+| restrict_binary | 0.688 | 0.333 | 0.571 | — |  | — | — | 0.656 | 865 | 1.000 | 0.000 |
+| head_D | 0.812 | 0.667 | 0.714 | — |  | — | — | 0.719 | 865 | 1.000 | 871.500 |
+| head_Dstop | 0.812 | 0.667 | 0.714 | — |  | — | — | 0.719 | 865 | 1.000 | 871.500 |
+| head_binary | 0.812 | 0.667 | 0.714 | — |  | — | — | 0.719 | 865 | 1.000 | 871.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.594 | 0.364 | 0.400 | — |  | — | — | 0.562 | 870 | 10.000 | 302.100 |
+| native_Dstop | 0.594 | 0.364 | 0.400 | — |  | — | — | 0.562 | 870 | 10.000 | 302.100 |
+| native_binary | 0.594 | 0.364 | 0.400 | — |  | — | — | 0.562 | 870 | 10.000 | 302.100 |
+| restrict_D | 0.688 | 0.636 | 0.400 | — |  | — | — | 0.625 | 870 | 1.000 | 0.000 |
+| restrict_Dstop | 0.688 | 0.636 | 0.400 | — |  | — | — | 0.625 | 870 | 1.000 | 0.000 |
+| restrict_binary | 0.688 | 0.636 | 0.400 | — |  | — | — | 0.625 | 870 | 1.000 | 0.000 |
+| head_D | 0.781 | 0.636 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 871.800 |
+| head_Dstop | 0.781 | 0.636 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 871.800 |
+| head_binary | 0.781 | 0.636 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 871.800 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.500 | 860 | 10.000 | 334.700 |
+| native_Dstop | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.562 | 860 | 10.000 | 334.700 |
+| native_binary | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.562 | 860 | 10.000 | 334.700 |
+| restrict_D | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.500 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 0.000 |
+| head_D | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.500 | 860 | 1.000 | 895.200 |
+| head_Dstop | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 895.200 |
+| head_binary | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 895.200 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.625 | 0.250 | 0.625 | — |  | — | — | 0.625 | 860 | 10.000 | 335.100 |
+| native_Dstop | 0.625 | 0.250 | 0.625 | — |  | — | — | 0.625 | 860 | 10.000 | 335.100 |
+| native_binary | 0.625 | 0.250 | 0.625 | — |  | — | — | 0.625 | 860 | 10.000 | 335.100 |
+| restrict_D | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.375 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.500 | 0.625 | — |  | — | — | 0.656 | 860 | 1.000 | 895.500 |
+| head_Dstop | 0.688 | 0.500 | 0.625 | — |  | — | — | 0.688 | 860 | 1.000 | 895.500 |
+| head_binary | 0.688 | 0.500 | 0.625 | — |  | — | — | 0.688 | 860 | 1.000 | 895.500 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 14:59 · прогон `20261228-143118_routes-67-Qwen3-1.7B-d622_46aebb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d622. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.562 | 0.556 | 0.429 | — |  | — | — | 0.531 | 865 | 10.000 | 301.600 |
+| native_Dstop | 0.562 | 0.556 | 0.429 | — |  | — | — | 0.531 | 865 | 10.000 | 301.600 |
+| native_binary | 0.562 | 0.556 | 0.429 | — |  | — | — | 0.531 | 865 | 10.000 | 301.600 |
+| restrict_D | 0.656 | 0.556 | 0.429 | — |  | — | — | 0.562 | 865 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.556 | 0.429 | — |  | — | — | 0.562 | 865 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.556 | 0.429 | — |  | — | — | 0.562 | 865 | 1.000 | 0.000 |
+| head_D | 0.812 | 0.667 | 0.714 | — |  | — | — | 0.719 | 865 | 1.000 | 872.500 |
+| head_Dstop | 0.812 | 0.667 | 0.714 | — |  | — | — | 0.719 | 865 | 1.000 | 872.500 |
+| head_binary | 0.812 | 0.667 | 0.714 | — |  | — | — | 0.719 | 865 | 1.000 | 872.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.594 | 0.091 | 0.600 | — |  | — | — | 0.562 | 870 | 10.000 | 302.600 |
+| native_Dstop | 0.594 | 0.091 | 0.600 | — |  | — | — | 0.562 | 870 | 10.000 | 302.600 |
+| native_binary | 0.594 | 0.091 | 0.600 | — |  | — | — | 0.562 | 870 | 10.000 | 302.600 |
+| restrict_D | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.625 | 870 | 1.000 | 0.000 |
+| restrict_Dstop | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.625 | 870 | 1.000 | 0.000 |
+| restrict_binary | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.625 | 870 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.364 | 0.800 | — |  | — | — | 0.625 | 870 | 1.000 | 872.200 |
+| head_Dstop | 0.688 | 0.364 | 0.800 | — |  | — | — | 0.625 | 870 | 1.000 | 872.200 |
+| head_binary | 0.688 | 0.364 | 0.800 | — |  | — | — | 0.625 | 870 | 1.000 | 872.200 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.750 | 0.875 | 0.500 | — |  | — | — | 0.469 | 860 | 10.000 | 336.100 |
+| native_Dstop | 0.750 | 0.875 | 0.500 | — |  | — | — | 0.719 | 860 | 10.000 | 336.100 |
+| native_binary | 0.750 | 0.875 | 0.500 | — |  | — | — | 0.750 | 860 | 10.000 | 336.100 |
+| restrict_D | 0.844 | 0.875 | 0.625 | — |  | — | — | 0.469 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.844 | 0.875 | 0.625 | — |  | — | — | 0.781 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.844 | 0.875 | 0.625 | — |  | — | — | 0.844 | 860 | 1.000 | 0.000 |
+| head_D | 0.875 | 0.750 | 0.750 | — |  | — | — | 0.469 | 860 | 1.000 | 896.400 |
+| head_Dstop | 0.875 | 0.750 | 0.750 | — |  | — | — | 0.844 | 860 | 1.000 | 896.400 |
+| head_binary | 0.875 | 0.750 | 0.750 | — |  | — | — | 0.875 | 860 | 1.000 | 896.400 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.938 | 860 | 10.000 | 335.200 |
+| native_Dstop | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.969 | 860 | 10.000 | 335.200 |
+| native_binary | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.969 | 860 | 10.000 | 335.200 |
+| restrict_D | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.938 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.969 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.969 | 860 | 1.000 | 0.000 |
+| head_D | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.906 | 860 | 1.000 | 894.900 |
+| head_Dstop | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.938 | 860 | 1.000 | 894.900 |
+| head_binary | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.938 | 860 | 1.000 | 894.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 15:28 · прогон `20261228-145955_routes-67-Qwen3-1.7B-d623_46aebb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d623. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.688 | 0.444 | 0.714 | — |  | — | — | 0.656 | 865 | 10.000 | 302.400 |
+| native_Dstop | 0.688 | 0.444 | 0.714 | — |  | — | — | 0.656 | 865 | 10.000 | 302.400 |
+| native_binary | 0.688 | 0.444 | 0.714 | — |  | — | — | 0.656 | 865 | 10.000 | 302.400 |
+| restrict_D | 0.781 | 0.556 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.556 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.556 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 0.000 |
+| head_D | 0.906 | 0.889 | 0.857 | — |  | — | — | 0.812 | 865 | 1.000 | 873.500 |
+| head_Dstop | 0.906 | 0.889 | 0.857 | — |  | — | — | 0.812 | 865 | 1.000 | 873.500 |
+| head_binary | 0.906 | 0.889 | 0.857 | — |  | — | — | 0.812 | 865 | 1.000 | 873.500 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.688 | 0.273 | 0.800 | — |  | — | — | 0.688 | 870 | 10.000 | 302.600 |
+| native_Dstop | 0.688 | 0.273 | 0.800 | — |  | — | — | 0.688 | 870 | 10.000 | 302.600 |
+| native_binary | 0.688 | 0.273 | 0.800 | — |  | — | — | 0.688 | 870 | 10.000 | 302.600 |
+| restrict_D | 0.781 | 0.545 | 0.800 | — |  | — | — | 0.750 | 870 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.545 | 0.800 | — |  | — | — | 0.750 | 870 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.545 | 0.800 | — |  | — | — | 0.750 | 870 | 1.000 | 0.000 |
+| head_D | 0.750 | 0.455 | 0.800 | — |  | — | — | 0.688 | 870 | 1.000 | 872.800 |
+| head_Dstop | 0.750 | 0.455 | 0.800 | — |  | — | — | 0.688 | 870 | 1.000 | 872.800 |
+| head_binary | 0.750 | 0.455 | 0.800 | — |  | — | — | 0.688 | 870 | 1.000 | 872.800 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.438 | 860 | 10.000 | 336.500 |
+| native_Dstop | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.562 | 860 | 10.000 | 336.500 |
+| native_binary | 0.562 | 0.250 | 0.500 | — |  | — | — | 0.562 | 860 | 10.000 | 336.500 |
+| restrict_D | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.438 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.719 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.844 | 860 | 1.000 | 0.000 |
+| head_D | 0.875 | 0.750 | 0.875 | — |  | — | — | 0.406 | 860 | 1.000 | 896.700 |
+| head_Dstop | 0.875 | 0.750 | 0.875 | — |  | — | — | 0.750 | 860 | 1.000 | 896.700 |
+| head_binary | 0.875 | 0.750 | 0.875 | — |  | — | — | 0.875 | 860 | 1.000 | 896.700 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.594 | 0.250 | 0.500 | — |  | — | — | 0.594 | 860 | 10.000 | 336.600 |
+| native_Dstop | 0.594 | 0.250 | 0.500 | — |  | — | — | 0.594 | 860 | 10.000 | 336.600 |
+| native_binary | 0.594 | 0.250 | 0.500 | — |  | — | — | 0.594 | 860 | 10.000 | 336.600 |
+| restrict_D | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.969 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 1.000 | 1.000 | 1.000 | — |  | — | — | 1.000 | 860 | 1.000 | 0.000 |
+| restrict_binary | 1.000 | 1.000 | 1.000 | — |  | — | — | 1.000 | 860 | 1.000 | 0.000 |
+| head_D | 0.875 | 1.000 | 0.750 | — |  | — | — | 0.844 | 860 | 1.000 | 900.100 |
+| head_Dstop | 0.875 | 1.000 | 0.750 | — |  | — | — | 0.875 | 860 | 1.000 | 900.100 |
+| head_binary | 0.875 | 1.000 | 0.750 | — |  | — | — | 0.875 | 860 | 1.000 | 900.100 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 15:55 · прогон `20261228-152845_routes-67-Qwen3-1.7B-d624_46aebb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d624. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.656 | 0.444 | 0.571 | — |  | — | — | 0.656 | 865 | 10.000 | 303.000 |
+| native_Dstop | 0.656 | 0.444 | 0.571 | — |  | — | — | 0.656 | 865 | 10.000 | 303.000 |
+| native_binary | 0.656 | 0.444 | 0.571 | — |  | — | — | 0.656 | 865 | 10.000 | 303.000 |
+| restrict_D | 0.656 | 0.333 | 0.571 | — |  | — | — | 0.656 | 865 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.333 | 0.571 | — |  | — | — | 0.656 | 865 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.333 | 0.571 | — |  | — | — | 0.656 | 865 | 1.000 | 0.000 |
+| head_D | 0.781 | 0.667 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 873.600 |
+| head_Dstop | 0.781 | 0.667 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 873.600 |
+| head_binary | 0.781 | 0.667 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 873.600 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.688 | 0.364 | 0.800 | — |  | — | — | 0.656 | 870 | 10.000 | 302.700 |
+| native_Dstop | 0.688 | 0.364 | 0.800 | — |  | — | — | 0.656 | 870 | 10.000 | 302.700 |
+| native_binary | 0.688 | 0.364 | 0.800 | — |  | — | — | 0.656 | 870 | 10.000 | 302.700 |
+| restrict_D | 0.781 | 0.636 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.636 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.636 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 0.000 |
+| head_D | 0.781 | 0.818 | 0.600 | — |  | — | — | 0.719 | 870 | 1.000 | 874.200 |
+| head_Dstop | 0.781 | 0.818 | 0.600 | — |  | — | — | 0.719 | 870 | 1.000 | 874.200 |
+| head_binary | 0.781 | 0.818 | 0.600 | — |  | — | — | 0.719 | 870 | 1.000 | 874.200 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.500 | 860 | 10.000 | 336.500 |
+| native_Dstop | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.750 | 860 | 10.000 | 336.500 |
+| native_binary | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.844 | 860 | 10.000 | 336.500 |
+| restrict_D | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.500 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.750 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.844 | 0.875 | 0.750 | — |  | — | — | 0.844 | 860 | 1.000 | 0.000 |
+| head_D | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 860 | 1.000 | 895.100 |
+| head_Dstop | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 860 | 1.000 | 895.100 |
+| head_binary | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 860 | 1.000 | 895.100 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.969 | 860 | 10.000 | 335.300 |
+| native_Dstop | 1.000 | 1.000 | 1.000 | — |  | — | — | 1.000 | 860 | 10.000 | 335.300 |
+| native_binary | 1.000 | 1.000 | 1.000 | — |  | — | — | 1.000 | 860 | 10.000 | 335.300 |
+| restrict_D | 1.000 | 1.000 | 1.000 | — |  | — | — | 0.969 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 1.000 | 1.000 | 1.000 | — |  | — | — | 1.000 | 860 | 1.000 | 0.000 |
+| restrict_binary | 1.000 | 1.000 | 1.000 | — |  | — | — | 1.000 | 860 | 1.000 | 0.000 |
+| head_D | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 860 | 1.000 | 898.800 |
+| head_Dstop | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 860 | 1.000 | 898.800 |
+| head_binary | 0.500 | 0.000 | 0.500 | — |  | — | — | 0.500 | 860 | 1.000 | 898.800 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 16:25 · прогон `20261228-155558_routes-67-Qwen3-1.7B-d625_46aebb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/67_first_step.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** scored
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №67, d625. Разведка, test закрыт.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.extra_train_pairs` = 165; `data.n_tasks` = 160; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 32; `transfer.seed` = 6201
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Перенос, seen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.594 | 0.333 | 0.571 | — |  | — | — | 0.594 | 865 | 10.000 | 302.700 |
+| native_Dstop | 0.594 | 0.333 | 0.571 | — |  | — | — | 0.594 | 865 | 10.000 | 302.700 |
+| native_binary | 0.594 | 0.333 | 0.571 | — |  | — | — | 0.594 | 865 | 10.000 | 302.700 |
+| restrict_D | 0.656 | 0.444 | 0.429 | — |  | — | — | 0.625 | 865 | 1.000 | 0.000 |
+| restrict_Dstop | 0.656 | 0.444 | 0.429 | — |  | — | — | 0.625 | 865 | 1.000 | 0.000 |
+| restrict_binary | 0.656 | 0.444 | 0.429 | — |  | — | — | 0.625 | 865 | 1.000 | 0.000 |
+| head_D | 0.781 | 0.667 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 874.400 |
+| head_Dstop | 0.781 | 0.667 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 874.400 |
+| head_binary | 0.781 | 0.667 | 0.714 | — |  | — | — | 0.688 | 865 | 1.000 | 874.400 |
+
+**Перенос, unseen (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.688 | 0.273 | 0.800 | — |  | — | — | 0.656 | 870 | 10.000 | 308.400 |
+| native_Dstop | 0.688 | 0.273 | 0.800 | — |  | — | — | 0.656 | 870 | 10.000 | 308.400 |
+| native_binary | 0.688 | 0.273 | 0.800 | — |  | — | — | 0.656 | 870 | 10.000 | 308.400 |
+| restrict_D | 0.781 | 0.545 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 0.000 |
+| restrict_Dstop | 0.781 | 0.545 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 0.000 |
+| restrict_binary | 0.781 | 0.545 | 0.800 | — |  | — | — | 0.719 | 870 | 1.000 | 0.000 |
+| head_D | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.625 | 870 | 1.000 | 873.200 |
+| head_Dstop | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.625 | 870 | 1.000 | 873.200 |
+| head_binary | 0.688 | 0.364 | 0.600 | — |  | — | — | 0.625 | 870 | 1.000 | 873.200 |
+
+**Перенос, invalid (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.594 | 0.375 | 0.500 | — |  | — | — | 0.500 | 860 | 10.000 | 336.700 |
+| native_Dstop | 0.594 | 0.375 | 0.500 | — |  | — | — | 0.594 | 860 | 10.000 | 336.700 |
+| native_binary | 0.594 | 0.375 | 0.500 | — |  | — | — | 0.594 | 860 | 10.000 | 336.700 |
+| restrict_D | 0.875 | 0.750 | 0.875 | — |  | — | — | 0.500 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.875 | 0.750 | 0.875 | — |  | — | — | 0.875 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.875 | 0.750 | 0.875 | — |  | — | — | 0.875 | 860 | 1.000 | 0.000 |
+| head_D | 0.844 | 0.750 | 0.750 | — |  | — | — | 0.469 | 860 | 1.000 | 898.000 |
+| head_Dstop | 0.844 | 0.750 | 0.750 | — |  | — | — | 0.844 | 860 | 1.000 | 898.000 |
+| head_binary | 0.844 | 0.750 | 0.750 | — |  | — | — | 0.844 | 860 | 1.000 | 898.000 |
+
+**Перенос, empty (разведка):**
+
+| method | success | sensitivity | specificity | diff_vs_base | ci | fixed | broken | episode | tokens | calls | p50_ms |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| native_D | 0.594 | 0.125 | 0.625 | — |  | — | — | 0.562 | 860 | 10.000 | 336.500 |
+| native_Dstop | 0.594 | 0.125 | 0.625 | — |  | — | — | 0.594 | 860 | 10.000 | 336.500 |
+| native_binary | 0.594 | 0.125 | 0.625 | — |  | — | — | 0.594 | 860 | 10.000 | 336.500 |
+| restrict_D | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.938 | 860 | 1.000 | 0.000 |
+| restrict_Dstop | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.969 | 860 | 1.000 | 0.000 |
+| restrict_binary | 0.969 | 0.875 | 1.000 | — |  | — | — | 0.969 | 860 | 1.000 | 0.000 |
+| head_D | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.906 | 860 | 1.000 | 901.900 |
+| head_Dstop | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.938 | 860 | 1.000 | 901.900 |
+| head_binary | 0.938 | 0.750 | 1.000 | — |  | — | — | 0.938 | 860 | 1.000 | 901.900 |
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №67 · первый шаг × продолжение после поиска. Диагностические ограничения действий.
+
+**Следующий шаг:** Сверить успех, нарушения и подтверждения на всех четырёх группах.
+
+---
+
+## 2026-12-28 16:31 · прогон `20261228-162556_routes-66-Qwen3-1.7B-f0-n16-s0_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 16:38 · прогон `20261228-163157_routes-66-Qwen3-1.7B-f0-n16-s5901_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 16:45 · прогон `20261228-163825_routes-66-Qwen3-1.7B-f0-n16-s5902_fedbf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 16:51 · прогон `20261228-164517_routes-66-Qwen3-1.7B-f0-n32-s0_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 17:03 · прогон `20261228-165124_routes-66-Qwen3-1.7B-f0-n32-s5901_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 17:14 · прогон `20261228-170307_routes-66-Qwen3-1.7B-f0-n32-s5902_fedbf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 17:21 · прогон `20261228-171443_routes-66-Qwen3-1.7B-f0-n64-s0_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 17:26 · прогон `20261228-172126_routes-66-Qwen3-1.7B-f0-n64-s5901_ec6d71`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 18:36 · прогон `20261228-172629_routes-66-Qwen3-1.7B-f0-n64-s5902_fedbf2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f0-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 18:49 · прогон `20261228-183641_routes-66-Qwen3-1.7B-f1-n16-s0_0701db`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 18:59 · прогон `20261228-184921_routes-66-Qwen3-1.7B-f1-n16-s5901_0701db`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 19:09 · прогон `20261228-185921_routes-66-Qwen3-1.7B-f1-n16-s5902_a6b7cd`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 19:19 · прогон `20261228-190930_routes-66-Qwen3-1.7B-f1-n32-s0_0701db`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 19:38 · прогон `20261228-191954_routes-66-Qwen3-1.7B-f1-n32-s5901_0701db`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 19:57 · прогон `20261228-193849_routes-66-Qwen3-1.7B-f1-n32-s5902_a6b7cd`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 20:10 · прогон `20261228-195751_routes-66-Qwen3-1.7B-f1-n64-s0_0701db`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 20:18 · прогон `20261228-201002_routes-66-Qwen3-1.7B-f1-n64-s5901_0701db`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 20:26 · прогон `20261228-201818_routes-66-Qwen3-1.7B-f1-n64-s5902_a6b7cd`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f1-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 20:34 · прогон `20261228-202629_routes-66-Qwen3-1.7B-f2-n16-s0_fdacee`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 20:44 · прогон `20261228-203435_routes-66-Qwen3-1.7B-f2-n16-s5901_fdacee`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 20:54 · прогон `20261228-204435_routes-66-Qwen3-1.7B-f2-n16-s5902_75b33b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 16, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 21:03 · прогон `20261228-205453_routes-66-Qwen3-1.7B-f2-n32-s0_fdacee`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 22:24 · прогон `20261228-210302_routes-66-Qwen3-1.7B-f2-n32-s5901_fdacee`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 22:42 · прогон `20261228-222430_routes-66-Qwen3-1.7B-f2-n32-s5902_75b33b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 32, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 22:51 · прогон `20261228-224240_routes-66-Qwen3-1.7B-f2-n64-s0_fdacee`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-28 22:58 · прогон `20261228-225102_routes-66-Qwen3-1.7B-f2-n64-s5901_fdacee`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 01:04 · прогон `20261228-225818_routes-66-Qwen3-1.7B-f2-n64-s5902_75b33b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/66_qwen3_grid.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №66, f2-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №66 · Qwen/Qwen3-1.7B · train 64, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 01:04 · прогон `20261229-010409_routes-71-Qwen2.5-3B-Instruct-offline_28ae9b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/71_paired_report.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (?, ?) · **Режим решения:** generate
+**Стадии:** data, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №71, offline. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 19152; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №71 · парное сравнение по диалогам, завершено сеток 2.
+
+**Следующий шаг:** Сверить воспроизводимость по разбиениям и отдельно ошибки продолжения и остановки.
+
+---
+
+## 2026-12-29 02:24 · прогон `20261229-010414_routes-72-Qwen2.5-3B-Instruct-f0-s5901_b1f49e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/72_dialogue_routes.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №72, f0-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №72 · Qwen/Qwen2.5-3B-Instruct, 26 диалогов. Расхождения базы с №61 — 0.
+
+**Следующий шаг:** Сопоставить парный успех, ошибки аргументов, повторные действия и пропуски.
+
+---
+
+## 2026-12-29 03:43 · прогон `20261229-022449_routes-72-Qwen2.5-3B-Instruct-f1-s5901_b1f49e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/72_dialogue_routes.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №72, f1-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №72 · Qwen/Qwen2.5-3B-Instruct, 26 диалогов. Расхождения базы с №61 — 0.
+
+**Следующий шаг:** Сопоставить парный успех, ошибки аргументов, повторные действия и пропуски.
+
+---
+
+## 2026-12-29 05:04 · прогон `20261229-034328_routes-72-Qwen2.5-3B-Instruct-f2-s5901_b1f49e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/72_dialogue_routes.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №72, f2-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №72 · Qwen/Qwen2.5-3B-Instruct, 26 диалогов. Расхождения базы с №61 — 0.
+
+**Следующий шаг:** Сопоставить парный успех, ошибки аргументов, повторные действия и пропуски.
+
+---
+
+## 2026-12-29 05:48 · прогон `20261229-050435_routes-72-Qwen3-1.7B-f0-s5901_3683d4`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/72_dialogue_routes.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №72, f0-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №72 · Qwen/Qwen3-1.7B, 26 диалогов. Расхождения базы с №61 — 0.
+
+**Следующий шаг:** Сопоставить парный успех, ошибки аргументов, повторные действия и пропуски.
+
+---
+
+## 2026-12-29 06:18 · прогон `20261229-054809_routes-72-Qwen3-1.7B-f1-s5901_3683d4`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/72_dialogue_routes.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №72, f1-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №72 · Qwen/Qwen3-1.7B, 26 диалогов. Расхождения базы с №61 — 0.
+
+**Следующий шаг:** Сопоставить парный успех, ошибки аргументов, повторные действия и пропуски.
+
+---
+
+## 2026-12-29 06:51 · прогон `20261229-061828_routes-72-Qwen3-1.7B-f2-s5901_3683d4`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/72_dialogue_routes.ipynb · **Модель:** Qwen/Qwen3-1.7B (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №72, f2-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [18]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3-1.7B'; `transfer.n_tasks` = 26; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №72 · Qwen/Qwen3-1.7B, 26 диалогов. Расхождения базы с №61 — 0.
+
+**Следующий шаг:** Сопоставить парный успех, ошибки аргументов, повторные действия и пропуски.
+
+---
+
+## 2026-12-29 06:57 · прогон `20261229-065150_routes-68-SmolLM2-1.7B-Instruct-f0-n16-s0_e0023b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:01 · прогон `20261229-065727_routes-68-SmolLM2-1.7B-Instruct-f0-n16-s5901_e0023b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:05 · прогон `20261229-070122_routes-68-SmolLM2-1.7B-Instruct-f0-n16-s5902_69d44b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:10 · прогон `20261229-070520_routes-68-SmolLM2-1.7B-Instruct-f0-n32-s0_e0023b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:17 · прогон `20261229-071058_routes-68-SmolLM2-1.7B-Instruct-f0-n32-s5901_e0023b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:23 · прогон `20261229-071706_routes-68-SmolLM2-1.7B-Instruct-f0-n32-s5902_69d44b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:29 · прогон `20261229-072322_routes-68-SmolLM2-1.7B-Instruct-f0-n64-s0_e0023b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:38 · прогон `20261229-072907_routes-68-SmolLM2-1.7B-Instruct-f0-n64-s5901_e0023b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:47 · прогон `20261229-073810_routes-68-SmolLM2-1.7B-Instruct-f0-n64-s5902_69d44b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f0-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:54 · прогон `20261229-074714_routes-68-SmolLM2-1.7B-Instruct-f1-n16-s0_46ae09`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 07:59 · прогон `20261229-075402_routes-68-SmolLM2-1.7B-Instruct-f1-n16-s5901_46ae09`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:04 · прогон `20261229-075924_routes-68-SmolLM2-1.7B-Instruct-f1-n16-s5902_4a53d9`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:11 · прогон `20261229-080446_routes-68-SmolLM2-1.7B-Instruct-f1-n32-s0_46ae09`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:18 · прогон `20261229-081134_routes-68-SmolLM2-1.7B-Instruct-f1-n32-s5901_46ae09`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:25 · прогон `20261229-081813_routes-68-SmolLM2-1.7B-Instruct-f1-n32-s5902_4a53d9`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:32 · прогон `20261229-082503_routes-68-SmolLM2-1.7B-Instruct-f1-n64-s0_46ae09`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:42 · прогон `20261229-083210_routes-68-SmolLM2-1.7B-Instruct-f1-n64-s5901_46ae09`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:53 · прогон `20261229-084245_routes-68-SmolLM2-1.7B-Instruct-f1-n64-s5902_4a53d9`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f1-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 08:58 · прогон `20261229-085332_routes-68-SmolLM2-1.7B-Instruct-f2-n16-s0_6d9299`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:02 · прогон `20261229-085832_routes-68-SmolLM2-1.7B-Instruct-f2-n16-s5901_6d9299`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:05 · прогон `20261229-090201_routes-68-SmolLM2-1.7B-Instruct-f2-n16-s5902_b89245`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 16, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:10 · прогон `20261229-090527_routes-68-SmolLM2-1.7B-Instruct-f2-n32-s0_6d9299`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:15 · прогон `20261229-091028_routes-68-SmolLM2-1.7B-Instruct-f2-n32-s5901_6d9299`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:21 · прогон `20261229-091559_routes-68-SmolLM2-1.7B-Instruct-f2-n32-s5902_b89245`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 32, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:26 · прогон `20261229-092135_routes-68-SmolLM2-1.7B-Instruct-f2-n64-s0_6d9299`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:36 · прогон `20261229-092655_routes-68-SmolLM2-1.7B-Instruct-f2-n64-s5901_6d9299`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 09:46 · прогон `20261229-093635_routes-68-SmolLM2-1.7B-Instruct-f2-n64-s5902_b89245`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/68_smol_grid.ipynb · **Модель:** HuggingFaceTB/SmolLM2-1.7B-Instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №68, f2-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [15]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'HuggingFaceTB/SmolLM2-1.7B-Instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №68 · HuggingFaceTB/SmolLM2-1.7B-Instruct · train 64, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 10:42 · прогон `20261229-103514_routes-69-granite-3.3-2b-instruct-f0-n16-s0_69277d`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 10:48 · прогон `20261229-104249_routes-69-granite-3.3-2b-instruct-f0-n16-s5901_69277d`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 10:54 · прогон `20261229-104848_routes-69-granite-3.3-2b-instruct-f0-n16-s5902_4ef8c2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 11:02 · прогон `20261229-105440_routes-69-granite-3.3-2b-instruct-f0-n32-s0_69277d`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 11:11 · прогон `20261229-110230_routes-69-granite-3.3-2b-instruct-f0-n32-s5901_69277d`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 11:20 · прогон `20261229-111119_routes-69-granite-3.3-2b-instruct-f0-n32-s5902_4ef8c2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 11:28 · прогон `20261229-112010_routes-69-granite-3.3-2b-instruct-f0-n64-s0_69277d`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 11:41 · прогон `20261229-112816_routes-69-granite-3.3-2b-instruct-f0-n64-s5901_69277d`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 11:55 · прогон `20261229-114143_routes-69-granite-3.3-2b-instruct-f0-n64-s5902_4ef8c2`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f0-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 12:04 · прогон `20261229-115501_routes-69-granite-3.3-2b-instruct-f1-n16-s0_9dccbb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 12:10 · прогон `20261229-120430_routes-69-granite-3.3-2b-instruct-f1-n16-s5901_9dccbb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 12:17 · прогон `20261229-121044_routes-69-granite-3.3-2b-instruct-f1-n16-s5902_2e911e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 12:26 · прогон `20261229-121733_routes-69-granite-3.3-2b-instruct-f1-n32-s0_9dccbb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 12:35 · прогон `20261229-122651_routes-69-granite-3.3-2b-instruct-f1-n32-s5901_9dccbb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 12:44 · прогон `20261229-123553_routes-69-granite-3.3-2b-instruct-f1-n32-s5902_2e911e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 12:54 · прогон `20261229-124446_routes-69-granite-3.3-2b-instruct-f1-n64-s0_9dccbb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 13:08 · прогон `20261229-125420_routes-69-granite-3.3-2b-instruct-f1-n64-s5901_9dccbb`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 13:22 · прогон `20261229-130824_routes-69-granite-3.3-2b-instruct-f1-n64-s5902_2e911e`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f1-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 13:29 · прогон `20261229-132232_routes-69-granite-3.3-2b-instruct-f2-n16-s0_b0a2ef`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 13:34 · прогон `20261229-132931_routes-69-granite-3.3-2b-instruct-f2-n16-s5901_b0a2ef`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 13:40 · прогон `20261229-133452_routes-69-granite-3.3-2b-instruct-f2-n16-s5902_31fece`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 16, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 13:46 · прогон `20261229-134016_routes-69-granite-3.3-2b-instruct-f2-n32-s0_b0a2ef`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 13:54 · прогон `20261229-134650_routes-69-granite-3.3-2b-instruct-f2-n32-s5901_b0a2ef`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 14:03 · прогон `20261229-135452_routes-69-granite-3.3-2b-instruct-f2-n32-s5902_31fece`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 32, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 14:10 · прогон `20261229-140301_routes-69-granite-3.3-2b-instruct-f2-n64-s0_b0a2ef`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 14:23 · прогон `20261229-141003_routes-69-granite-3.3-2b-instruct-f2-n64-s5901_b0a2ef`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 14:36 · прогон `20261229-142314_routes-69-granite-3.3-2b-instruct-f2-n64-s5902_31fece`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/69_granite_grid.ipynb · **Модель:** ibm-granite/granite-3.3-2b-instruct (mps, float16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №69, f2-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [26]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.name` = 'ibm-granite/granite-3.3-2b-instruct'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №69 · ibm-granite/granite-3.3-2b-instruct · train 64, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 15:10 · прогон `20261229-144728_routes-70-Qwen3.5-4B-f0-n16-s0_053074`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 15:26 · прогон `20261229-151013_routes-70-Qwen3.5-4B-f0-n16-s5901_053074`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 15:48 · прогон `20261229-153435_routes-70-Qwen3.5-4B-f0-n16-s5902_07bc5c`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 16:11 · прогон `20261229-154849_routes-70-Qwen3.5-4B-f0-n32-s0_053074`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 16:32 · прогон `20261229-161156_routes-70-Qwen3.5-4B-f0-n32-s5901_053074`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 17:52 · прогон `20261229-163212_routes-70-Qwen3.5-4B-f0-n32-s5902_07bc5c`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 18:18 · прогон `20261229-175211_routes-70-Qwen3.5-4B-f0-n64-s0_053074`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 0, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 18:54 · прогон `20261229-181831_routes-70-Qwen3.5-4B-f0-n64-s5901_053074`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 0, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 19:26 · прогон `20261229-185441_routes-70-Qwen3.5-4B-f0-n64-s5902_07bc5c`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f0-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 87; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 0, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 19:54 · прогон `20261229-192615_routes-70-Qwen3.5-4B-f1-n16-s0_fc4498`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 20:09 · прогон `20261229-195410_routes-70-Qwen3.5-4B-f1-n16-s5901_fc4498`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 20:24 · прогон `20261229-200932_routes-70-Qwen3.5-4B-f1-n16-s5902_92f679`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 20:51 · прогон `20261229-202432_routes-70-Qwen3.5-4B-f1-n32-s0_fc4498`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 21:13 · прогон `20261229-205150_routes-70-Qwen3.5-4B-f1-n32-s5901_fc4498`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 21:35 · прогон `20261229-211312_routes-70-Qwen3.5-4B-f1-n32-s5902_92f679`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 22:03 · прогон `20261229-213502_routes-70-Qwen3.5-4B-f1-n64-s0_fc4498`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 1, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 22:37 · прогон `20261229-220359_routes-70-Qwen3.5-4B-f1-n64-s5901_fc4498`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 1, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 23:09 · прогон `20261229-223712_routes-70-Qwen3.5-4B-f1-n64-s5902_92f679`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f1-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 96; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 1, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 23:29 · прогон `20261229-230944_routes-70-Qwen3.5-4B-f2-n16-s0_186808`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n16-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 23:42 · прогон `20261229-232934_routes-70-Qwen3.5-4B-f2-n16-s5901_186808`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n16-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-29 23:55 · прогон `20261229-234216_routes-70-Qwen3.5-4B-f2-n16-s5902_fcc2f1`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n16-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 16, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-30 00:14 · прогон `20261229-235501_routes-70-Qwen3.5-4B-f2-n32-s0_186808`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n32-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-30 00:34 · прогон `20261230-001442_routes-70-Qwen3.5-4B-f2-n32-s5901_186808`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n32-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-30 00:54 · прогон `20261230-003405_routes-70-Qwen3.5-4B-f2-n32-s5902_fcc2f1`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n32-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 32, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-30 01:15 · прогон `20261230-005417_routes-70-Qwen3.5-4B-f2-n64-s0_186808`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n64-s0. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 2, seed 0.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-30 01:47 · прогон `20261230-011521_routes-70-Qwen3.5-4B-f2-n64-s5901_186808`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n64-s5901. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 2, seed 5901.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-30 02:20 · прогон `20261230-014721_routes-70-Qwen3.5-4B-f2-n64-s5902_fcc2f1`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/70_qwen35_grid.ipynb · **Модель:** Qwen/Qwen3.5-4B (mps, bfloat16) · **Режим решения:** generate
+**Стадии:** data, fit, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №70, f2-n64-s5902. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5902; `lora.train_dtype` = 'bfloat16'; `model.action_prefix` = '{"name": "'; `model.action_suffix` = '", "arguments": {}}'; `model.dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen3.5-4B'; `transfer.n_tasks` = 83; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №70 · Qwen/Qwen3.5-4B · train 64, fold 2, seed 5902.
+
+**Следующий шаг:** Сравнить продолжение и остановку по диалогам в №71.
+
+---
+
+## 2026-12-30 02:20 · прогон `20261230-022018_routes-71-Qwen2.5-3B-Instruct-offline_c11a1b`
+
+**Гипотеза:** explore · **Ноутбук:** notebooks/71_paired_report.ipynb · **Модель:** Qwen/Qwen2.5-3B-Instruct (?, ?) · **Режим решения:** generate
+**Стадии:** data, transfer · **git:** `712f773` (есть незакоммиченные изменения)
+
+**Зачем:** №71, offline. Разведка, test закрыт. ToolTalk, идентификаторы в data.json.
+
+**Отличия от конфига по умолчанию:** `act.alphas` = [1.5]; `act.layers` = [23]; `act.ranks` = [8]; `act.teacher` = 'none'; `data.n_tasks` = 160; `decision.mode` = 'generate'; `episode.enabled` = False; `episode.on_val` = False; `eval.methods` = ['baseline', 'linmap', 'lora']; `lora.grid` = [{'lr': 0.0003, 'epochs': 2}]; `lora.seed` = 5901; `lora.train_dtype` = 'bfloat16'; `model.name` = 'Qwen/Qwen2.5-3B-Instruct'; `transfer.n_tasks` = 47880; `transfer.seed` = 5901
+
+**⚠ Флаги протокола:**
+- незакоммиченные изменения в src/docs/notebooks/configs — прогон не воспроизводится по коммиту
+- изменены зафиксированные документы с первого прогона: HYPOTHESES.md, METRICS.md
+
+**Вердикты (автоматически, по правилам HYPOTHESES.md):**
+- H1: · not_run — probe не запускался
+- H2: · not_run — baseline на val не считался
+- H3: · not_run — steering не подбирался
+- H4: · not_run — нужны steering и LoRA, выбранные на val и оценённые на одних задачах
+- ALT: · not_run — steering не сравнивался с промптом / пересказом / явным состоянием
+
+**Вывод:** №71 · парное сравнение по диалогам, завершено сеток 5.
+
+**Следующий шаг:** Сверить воспроизводимость по разбиениям и отдельно ошибки продолжения и остановки.
+
+---
+
+## 2026-12-30 02:30 · №64–72 · итоги
+
+Проверены 9 исполненных ноутбуков, все пять сеток, парная сводка №71 и 156 диалогов №72. Выигрыш binary на Qwen3.5 относительно базы сосредоточен на остановках. На других моделях требуется проверять пропуски действий. См. F35–37 и docs/RESULTS_64_72.md. Разведка, финальный test закрыт.

@@ -120,6 +120,11 @@ class RouteHook(ST._WindowHook):
         affine = ST.AffineHook(self.layer,self.window,m.U,m.P,m.a0,spec.alpha)
         return affine._apply(hidden,mask)
 
+    def mask_stop(self,out):
+        # Only the first generated token is constrained. All tool names start
+        # with uppercase letters, so no valid tool loses any tokenization.
+        out[0,-1,list(self.e.backend.stop_prefix_ids)] = -float("inf")
+
     def constrain(self,module,inputs,out):
         # Hard binary control is explicitly a mixed logit/activation intervention.
         if self.stop is None:
@@ -128,19 +133,21 @@ class RouteHook(ST._WindowHook):
         if self.steps==0:
             self.first = int(out[0,-1].argmax())
         if self.mode in HARD:
-            if self.stop:
+            # Transformers may defer the stop check on GPU and discard extra
+            # decode steps. Only constrain the tokens of the actual response.
+            if self.stop and self.steps < len(target):
                 out = out.clone()
                 out[0,-1,:] = -float("inf")
                 out[0,-1,target[self.steps]] = 0.
-            elif not self.steps:
+            elif not self.stop and not self.steps:
                 out = out.clone()
-                out[0,-1,target[0]] = -float("inf")
+                self.mask_stop(out)
         self.steps += 1
         return out
 
 
 HARD = ("binary","binary_single")
-MODES = ("baseline","full_single","inline_Dstop","binary","binary_single","binary_soft")
+MODES = ("baseline","full_single","inline_Dstop","binary_soft","binary","binary_single")
 ADAPTED = ("baseline","binary","binary_single")
 
 
@@ -186,7 +193,7 @@ def predict(e,p,gates,maps,mode,*,twice=False,adapter=None):
                 first=hook.first,steps=n)
 
 
-def reuse(mode,cache,respond_id):
+def reuse(mode,cache,respond_id,stop_prefix_ids=()):
     """Reuse only deterministic, identical greedy paths. Never for latency measurements."""
     if not cache:
         return None
@@ -198,8 +205,11 @@ def reuse(mode,cache,respond_id):
     for key,r in cache.items():
         if r["selected"]!=selected or r["first"]==respond_id or r["predicted"]=="INVALID":
             continue
-        if key in HARD and stop:
+        # A constrained path does not prove the unmasked path would match.
+        # Check the final name too: repetition penalties can reorder logits.
+        if key in HARD or r["first"] in stop_prefix_ids:
             continue
-        # The only changed score is respond, which was not the unconstrained argmax.
+        if mode in HARD and r["predicted"] not in T.NAMES:
+            continue
         return dict(r)
     return None
